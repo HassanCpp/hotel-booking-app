@@ -1,26 +1,78 @@
 # Hotel Booking App — Boutique Hospitality Client
 
 > **Repository:** [hotel-booking-app](https://github.com/abanchaudry/hotel-booking-app)  
-> **Status:** Phase 1 Complete  
-> **Core Architecture:** React 19 • TypeScript • Vite • Tailwind CSS v4 • Lucide Icons • Axios
+> **Status:** Phase 1 (Phase A) Complete — Production-Grade Parity  
+> **Core Stack:** React 19 • TypeScript (Strict) • Vite • Tailwind CSS v4 • Lucide Icons • Axios
 
 ---
 
 ## 📖 Overview
 
-The **Hotel Booking App** is a luxury hospitality frontend client providing a unified **2-in-1 interface**:
-1. **Hotel Management Portal:** High-efficiency, linear-grade dashboard for hotel operators to manage properties, rooms, knowledge base, and reservations.
-2. **Super Admin Workspace:** Centralized platform overview for managing tenants and hotel accounts.
-3. **Guest Marketplace (Upcoming in Phase 3):** Editorial-grade public marketplace and dedicated hotel showcase pages.
+The **Hotel Booking App** is a luxury hospitality frontend client providing an operational and editorial interface for multi-tenant hotel commerce:
+1. **Super Admin Platform Console:** Centralized management of hotel tenants, onboarding, credential administration, and audit trails.
+2. **Hotel Management Portal:** Scoped workspace for hotel operators to manage physical properties, luxury room catalogs, operating policies, media galleries, and account settings.
 
 ---
 
-## 🎨 Design Philosophy: "Boutique Hospitality & Linear Precision"
+## 🎨 Design Philosophy: "Minimal Luxury Hospitality + Serious Enterprise Software"
 
-To eliminate generic "AI slop" (fluorescent gradients, glowing neon boxes, and robotic templates), the interface follows a luxury boutique editorial aesthetic:
-* **Typography:** Classic `Cormorant Garamond` serif for headings paired with crisp `Plus Jakarta Sans` for UI elements.
-* **Palette:** Warm stone neutrals (`#FAFAF9`), soft zinc borders (`border-stone-200`), and dark charcoal text (`#18181B`).
-* **Design Standards:** Generous whitespace, clean 1px borders, and high-density tabular precision for operational views.
+The interface departs from generic "AI SaaS" aesthetics (no neon gradients, glassmorphism, or decorative clutter) in favor of high-end hotel editorial standards:
+* **Typography:** Classic `Cormorant Garamond` serif for headings paired with crisp `Plus Jakarta Sans` for UI elements and monospace for metadata tags.
+* **Color Palette:** Warm off-white background (`#FAFAF9`), deep charcoal typography (`stone-900`), muted secondary text (`stone-500`), and restrained emerald accents for active statuses.
+* **Layout Principles:** Generous but controlled whitespace, 12–16px card radii (`rounded-xl`), 8–10px control radii (`rounded-lg`), thin 1px borders (`border-stone-200`), and subtle shadows (`shadow-xs`).
+* **Visual Restraint:** Every element has a functional purpose; information density is calibrated for operational efficiency.
+
+---
+
+## 🏆 Phase 1 Completed Features & Workspaces
+
+### 1. 4-Step Guided Onboarding Wizard (`OnboardWizard.tsx`)
+Replaces single-screen forms with progressive disclosure:
+- **Step 1 — Hotel Identity**: Hotel name with live route slug preview (`/{slug}`), property type preference, and description.
+- **Step 2 — Contact & Region**: Contact email, phone, searchable Country dropdown, Currency, and Timezone with sensible regional defaults.
+- **Step 3 — Administrator Account**: Full name, email, password with live strength indicator (Weak / Good / Strong), and password confirmation.
+- **Step 4 — Review & Confirm**: Grouped summary cards with instant "Edit" jump links to any step before final activation.
+
+### 2. Super Admin Platform Console (`AdminDashboard.tsx`)
+- **4 Metric Cards**: Total Hotels (with active/onboarding counts), Total Users, Properties (with published count), and Room Types.
+- **Status Filter Tabs**: Quick filtering across `All`, `Active`, `Onboarding`, `Suspended`, and `Archived` accounts with live count badges.
+- **Table Pagination**: Paginated hotel table (8 per page) with page navigation.
+- **Recent Platform Activity Feed**: Audit trail of recent administrative actions.
+
+### 3. Dedicated Hotel Management Page (`HotelDetailPage.tsx` — `/admin/hotels/:id`)
+Comprehensive tenant management via 4 dedicated tabs:
+- **Overview Tab**: Editable hotel metadata with save detection, plus editable **Primary Administrator Profile** (Full Name, Status).
+- **Properties Tab**: Aggregated property counts (Total, Published, Draft) and room inventory statistics.
+- **Activity Tab**: Real-time tenant audit trail showing all actions performed on the account.
+- **Credentials Tab**: Super Admin password reset and login email update forms.
+
+### 4. Hotel Portal Dashboard (`PortalDashboard.tsx` — `/portal`)
+- **4 Summary Metric Cards**: Total Properties, Published Properties, Draft Properties, and Room Types.
+- **Tenant Metadata Bar**: Live status badge, contact email, currency/region, timezone, and shortcut link to Settings.
+- **Property Catalog Cards**: Direct links to property management with publication status indicators.
+
+### 5. Property Management & Luxury Room Catalog (`PropertyDetailPage.tsx`)
+Four operational tabs for complete property configuration:
+- **Room Catalog Tab**:
+  - **Luxury Room Attributes**: Classification tier (`Standard`, `Deluxe`, `Suite`, `Villa`, `Penthouse`), View/Outlook (`Sea View`, `City Skyline`, `Garden View`), Outdoor Space (`Balcony`, `Terrace`, `Private Pool`), Dual dimensions (`m²` and `ft²` with auto-conversion).
+  - **Bedding & Extra Beds**: Primary bed type and count, Baby Crib allowed, Rollaway Bed allowed with custom nightly surcharge.
+  - **Luxury Bathrooms**: Deep Soaking Tub, Walk-in Rain Shower, Double Vanity, and bathroom count.
+  - **Pricing & Meal Plans**: Base nightly price, Extra Adult Fee, Extra Child Fee, and Meal Plans (`Room Only`, `Breakfast Included`, `Half Board`, `All Inclusive`).
+  - **Card Display**: Thumbnail preview with extra photo counter, luxury tag chips, and occupancy/amenity summaries.
+- **Property Media Tab**: Dedicated high-resolution image gallery manager.
+- **Operating Policies Tab**: Cancellation terms, deadline hours, pet policies, smoking rules, and child policies.
+- **Amenities Taxonomy Tab**: Standard hotel amenities indexed for discovery.
+- **Publication Readiness Validator**: Interactive checklist verifying location, rooms, units, and cancellation policy before allowing marketplace publication.
+
+### 6. Image Upload & Gallery Component (`ImageUploader.tsx`)
+- Drag-and-drop or file picker multi-image upload to backend `/portal/upload`.
+- Direct URL entry for external/CDN images.
+- Thumbnail preview grid with "Set Primary Cover" and "Remove" actions.
+- Integrated across both Property media galleries and Room type catalogs.
+
+### 7. Hotel Portal Settings (`SettingsPage.tsx` — `/portal/settings`)
+- **Hotel Profile Tab**: Hotel operators can update their own hotel name, contact email, and phone.
+- **Account Security Tab**: Self-service password change and email update with current password verification.
 
 ---
 
@@ -31,7 +83,7 @@ To eliminate generic "AI slop" (fluorescent gradients, glowing neon boxes, and r
 - **Language:** TypeScript (Strict Mode)
 - **Styling:** Tailwind CSS v4
 - **Icons:** Lucide React
-- **HTTP Client:** Axios (with automatic token attachment and silent refresh interceptor)
+- **HTTP Client:** Axios (with automatic token attachment and silent refresh interceptors)
 - **Routing:** React Router v7
 
 ---
@@ -40,28 +92,47 @@ To eliminate generic "AI slop" (fluorescent gradients, glowing neon boxes, and r
 
 ```text
 src/
-├── api/                   # Axios client with interceptors & auto-refresh
+├── api/                       # Axios client with interceptors & auto-refresh
 │   └── client.ts
-├── context/               # AuthContext & session management
+├── context/                   # AuthContext & session state
 │   └── AuthContext.tsx
-├── components/common/     # Reusable components & route guards
-│   └── ProtectedRoute.tsx
-├── layouts/               # Workspace layouts
-│   ├── AdminLayout.tsx    # Super Admin navigation & header
-│   └── PortalLayout.tsx   # Hotel Portal tenant-scoped navigation & header
+├── components/
+│   ├── common/                # Shared UI & route guards
+│   │   ├── ProtectedRoute.tsx
+│   │   └── ImageUploader.tsx  # Drag & drop / URL media uploader
+│   └── admin/
+│       └── OnboardWizard.tsx  # 4-step hotel onboarding wizard
+├── layouts/                   # Workspace shells
+│   ├── AdminLayout.tsx        # Super Admin shell
+│   └── PortalLayout.tsx       # Hotel Portal shell with sub-navigation
 ├── pages/
 │   ├── auth/
-│   │   └── LoginPage.tsx  # Boutique login view with 1-click demo logins
+│   │   └── LoginPage.tsx      # Editorial login with 1-click demo accounts
 │   ├── admin/
-│   │   └── AdminDashboard.tsx # Platform metrics & tenant accounts
+│   │   ├── AdminDashboard.tsx # Platform analytics & tenant table
+│   │   └── HotelDetailPage.tsx# 4-tab hotel management page
 │   └── portal/
-│       └── PortalDashboard.tsx # Hotel properties & onboarding checklist
-├── types/                 # Shared TypeScript interfaces
-│   └── auth.ts
-├── App.tsx                # Role-based route configuration
-├── index.css              # Tailwind v4 import & custom typography
-└── main.tsx               # Application entry point
+│       ├── PortalDashboard.tsx# Property catalog & quick metrics
+│       ├── PropertyDetailPage.tsx # Rooms, media, policies, & amenities
+│       └── SettingsPage.tsx   # Self-service profile & security settings
+├── types/                     # Shared TypeScript interfaces
+├── App.tsx                    # Route hierarchy & protection
+├── index.css                  # Tailwind v4 import & custom typography
+└── main.tsx                   # Application entry point
 ```
+
+---
+
+## 🧭 Routing Hierarchy
+
+| Path | Access | Component | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/login` | Public | `LoginPage` | Authentication with demo logins |
+| `/admin` | `SUPER_ADMIN` | `AdminDashboard` | Platform analytics & hotel accounts |
+| `/admin/hotels/:hotelId` | `SUPER_ADMIN` | `HotelDetailPage` | Dedicated hotel management & credentials |
+| `/portal` | `HOTEL_ADMIN`, `HOTEL_STAFF` | `PortalDashboard` | Hotel properties & overview metrics |
+| `/portal/properties/:propertyId` | `HOTEL_ADMIN`, `HOTEL_STAFF` | `PropertyDetailPage` | Room catalog, media, policies, & amenities |
+| `/portal/settings` | `HOTEL_ADMIN`, `HOTEL_STAFF` | `SettingsPage` | Profile & account security management |
 
 ---
 
@@ -82,21 +153,16 @@ npm run dev
 ```
 Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
-*(The Vite dev server automatically proxies all `/api` requests to `http://localhost:5000`).*
+### 4. Production Build Verification
+```bash
+npm run build
+```
 
 ---
 
-## 🔑 Demo Access (Instant 1-Click Login)
+## 🔑 Demo Access
 
 The `/login` screen includes pre-configured demo account buttons:
-* **Super Admin (`Fill ↵`):** Accesses `/admin` platform console.
-* **Hotel A Admin (`Fill ↵`):** Accesses `/portal` scoped to *"The Grand Heritage Lahore"*.
-* **Hotel B Admin (`Fill ↵`):** Accesses `/portal` scoped to *"Serene Oasis Resort"*.
-
----
-
-## 🛡 Session Management & Security
-
-* **Access Token:** Stored safely in-memory (React State), never exposed in `localStorage`.
-* **Refresh Token:** Handled via browser `HttpOnly` cookie.
-* **Axios Interceptor:** Automatically detects token expiration (401) and fires a transparent silent refresh handshake to `/api/v1/auth/refresh` without logging the user out.
+* **Super Admin (`Fill ↵`):** `superadmin@hotelagent.com` / `Admin123!`
+* **Hotel A Admin (`Fill ↵`):** `admin@heritagehotel.com` / `Heritage123!`
+* **Hotel B Admin (`Fill ↵`):** `admin@sereneresort.com` / `Oasis123!`

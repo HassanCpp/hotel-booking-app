@@ -5,9 +5,11 @@ import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AdminLayout } from './layouts/AdminLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
+import { HotelDetailPage } from './pages/admin/HotelDetailPage';
 import { PortalLayout } from './layouts/PortalLayout';
 import { PortalDashboard } from './pages/portal/PortalDashboard';
 import { PropertyDetailPage } from './pages/portal/PropertyDetailPage';
+import { SettingsPage } from './pages/portal/SettingsPage';
 
 const HomeRedirect: React.FC = () => {
   const { user, isLoading } = useAuth();
@@ -49,6 +51,7 @@ export function App() {
             }
           >
             <Route index element={<AdminDashboard />} />
+            <Route path="hotels/:hotelId" element={<HotelDetailPage />} />
           </Route>
 
           {/* Hotel Portal Protected Routes */}
@@ -62,6 +65,7 @@ export function App() {
           >
             <Route index element={<PortalDashboard />} />
             <Route path="properties/:propertyId" element={<PropertyDetailPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
 
           {/* Fallback */}

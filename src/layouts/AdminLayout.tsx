@@ -1,7 +1,7 @@
 import React from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Hotel, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -15,32 +15,31 @@ export const AdminLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FAFAF9] flex flex-col">
       {/* Top Admin Header */}
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-stone-200/80 px-6 py-3.5 flex items-center justify-between">
+      <header className="sticky top-0 z-50 bg-white border-b border-stone-200 px-6 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-stone-900 text-white flex items-center justify-center font-serif font-bold text-sm">
+            <div className="w-7 h-7 rounded-md bg-stone-900 text-white flex items-center justify-center font-serif font-medium text-xs">
               H
             </div>
-            <span className="font-serif text-lg tracking-tight font-medium text-stone-900">
+            <span className="font-serif text-base tracking-tight font-medium text-stone-900">
               Super Admin Console
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1 text-xs font-medium text-stone-600 bg-stone-100/80 p-1 rounded-lg">
+          <div className="hidden sm:flex items-center text-xs font-medium text-stone-600">
             <Link
               to="/admin"
-              className="px-3 py-1.5 rounded-md bg-white text-stone-900 shadow-xs flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-lg bg-stone-100 text-stone-900 flex items-center gap-1.5"
             >
-              <Hotel className="w-3.5 h-3.5" />
-              <span>Hotels & Tenants</span>
+              <span>Tenants & Properties</span>
             </Link>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="hidden md:flex items-center gap-2 text-xs font-mono text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/50">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            PLATFORM ACTIVE
+          <div className="hidden md:flex items-center gap-2 text-[11px] font-mono text-stone-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            <span>SYSTEM ONLINE</span>
           </div>
 
           <div className="flex items-center gap-3 pl-3 border-l border-stone-200">
@@ -53,7 +52,7 @@ export const AdminLayout: React.FC = () => {
             <button
               onClick={handleLogout}
               title="Log out"
-              className="p-2 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors"
+              className="p-2 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -67,8 +66,8 @@ export const AdminLayout: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-stone-200/60 py-4 px-6 text-center text-xs text-stone-400">
-        AI Hotel Agent — Super Admin Infrastructure Workspace
+      <footer className="border-t border-stone-200/80 py-4 px-6 text-center text-[11px] text-stone-400">
+        Enterprise Hospitality Management Infrastructure
       </footer>
     </div>
   );
