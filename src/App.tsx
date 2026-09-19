@@ -7,6 +7,7 @@ import { AdminLayout } from './layouts/AdminLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { PortalLayout } from './layouts/PortalLayout';
 import { PortalDashboard } from './pages/portal/PortalDashboard';
+import { PropertyDetailPage } from './pages/portal/PropertyDetailPage';
 
 const HomeRedirect: React.FC = () => {
   const { user, isLoading } = useAuth();
@@ -60,6 +61,7 @@ export function App() {
             }
           >
             <Route index element={<PortalDashboard />} />
+            <Route path="properties/:propertyId" element={<PropertyDetailPage />} />
           </Route>
 
           {/* Fallback */}
