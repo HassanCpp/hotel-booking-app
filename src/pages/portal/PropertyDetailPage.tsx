@@ -10,8 +10,15 @@ import {
   Eye,
   Coffee,
   Sparkles,
+  Star,
+  ChevronLeft,
+  ChevronRight,
+  Edit3,
+  Image as ImageIcon,
+  Save,
+  Check,
 } from 'lucide-react';
-import { ImageUploader } from '../../components/common/ImageUploader';
+import { ImageUploader, formatImageUrl } from '../../components/common/ImageUploader';
 
 interface RoomBedding {
   primaryBed?: string;
@@ -183,8 +190,53 @@ export const PropertyDetailPage: React.FC = () => {
     childPolicy: '',
   });
 
-  // Property Gallery saving state
+  // Property Media Gallery State
+  const [mediaGallery, setMediaGallery] = useState<string[]>([]);
   const [isSavingGallery, setIsSavingGallery] = useState(false);
+
+  // Room Inspection Lightbox State
+  const [selectedRoomForInspection, setSelectedRoomForInspection] = useState<RoomType | null>(null);
+  const [inspectionImageIndex, setInspectionImageIndex] = useState(0);
+
+  // Room Edit Modal State
+  const [selectedRoomForEdit, setSelectedRoomForEdit] = useState<RoomType | null>(null);
+  const [editRoomSubmitting, setEditRoomSubmitting] = useState(false);
+  const [editRoomError, setEditRoomError] = useState<string | null>(null);
+  const [editRoomForm, setEditRoomForm] = useState({
+    name: '',
+    code: '',
+    category: 'STANDARD' as RoomType['category'],
+    viewType: 'CITY_VIEW' as RoomType['viewType'],
+    outdoorSpace: 'NONE' as RoomType['outdoorSpace'],
+    description: '',
+    adults: 2,
+    children: 0,
+    bedConfig: '1 King Bed',
+    primaryBed: 'King',
+    bedCount: 1,
+    allowsRollaway: false,
+    rollawayFee: 0,
+    allowsCrib: true,
+    hasTub: false,
+    hasWalkInShower: true,
+    hasDoubleVanity: false,
+    bathroomCount: 1,
+    roomSizeSqm: 40,
+    roomSizeSqft: 430,
+    totalUnits: 5,
+    basePricePerNight: 25000,
+    extraAdultRate: 0,
+    extraChildRate: 0,
+    mealPlan: 'ROOM_ONLY' as RoomType['mealPlan'],
+    isSmokingAllowed: false,
+    isAccessible: false,
+    amenities: [] as string[],
+    images: [] as string[],
+  });
+
+  // Custom Amenities State
+  const [customAmenityInput, setCustomAmenityInput] = useState('');
+  const [customAmenityError, setCustomAmenityError] = useState<string | null>(null);
 
   async function loadData() {
     try {
@@ -195,6 +247,7 @@ export const PropertyDetailPage: React.FC = () => {
 
       const propData = propRes.data.data;
       setProperty(propData.property);
+      setMediaGallery(propData.property.gallery || []);
       setRooms(propData.roomTypes || []);
       setPolicy(propData.policy);
       setAmenitiesCatalog(amenitiesRes.data.data.catalog || []);
@@ -364,20 +417,167 @@ export const PropertyDetailPage: React.FC = () => {
     }
   };
 
-  const handleSaveGallery = async (newGallery: string[]) => {
+  const handleSaveGallery = async (galleryToSave?: string[]) => {
+    const list = galleryToSave !== undefined ? galleryToSave : mediaGallery;
     setIsSavingGallery(true);
     try {
       const res = await api.patch(`/portal/properties/${propertyId}`, {
-        gallery: newGallery,
-        coverImage: newGallery[0] || '',
+        gallery: list,
+        coverImage: list[0] || '',
       });
       setProperty(res.data.data.property);
+      setMediaGallery(res.data.data.property.gallery || []);
       setSuccessBanner('Property media gallery updated successfully!');
       setTimeout(() => setSuccessBanner(null), 3000);
     } catch (err: any) {
       alert(err.response?.data?.error?.message || 'Failed to update property media gallery');
     } finally {
       setIsSavingGallery(false);
+    }
+  };
+
+  const openEditRoomModal = (room: RoomType) => {
+    setSelectedRoomForEdit(room);
+    setEditRoomForm({
+      name: room.name,
+      code: room.code,
+      category: room.category || 'STANDARD',
+      viewType: room.viewType || 'CITY_VIEW',
+      outdoorSpace: room.outdoorSpace || 'NONE',
+      description: room.description || '',
+      adults: room.maxOccupancy?.adults || 2,
+      children: room.maxOccupancy?.children || 0,
+      bedConfig: room.bedConfig || '1 King Bed',
+      primaryBed: room.bedding?.primaryBed || 'King',
+      bedCount: room.bedding?.bedCount || 1,
+      allowsRollaway: room.bedding?.allowsRollaway || false,
+      rollawayFee: room.bedding?.rollawayFee || 0,
+      allowsCrib: room.bedding?.allowsCrib ?? true,
+      hasTub: room.bathroom?.hasTub || false,
+      hasWalkInShower: room.bathroom?.hasWalkInShower ?? true,
+      hasDoubleVanity: room.bathroom?.hasDoubleVanity || false,
+      bathroomCount: room.bathroom?.bathroomCount || 1,
+      roomSizeSqm: room.roomSizeSqm || 40,
+      roomSizeSqft: room.roomSizeSqft || 430,
+      totalUnits: room.totalUnits || 5,
+      basePricePerNight: room.basePricePerNight || 25000,
+      extraAdultRate: room.pricing?.extraAdultRate || 0,
+      extraChildRate: room.pricing?.extraChildRate || 0,
+      mealPlan: room.mealPlan || 'ROOM_ONLY',
+      isSmokingAllowed: room.isSmokingAllowed || false,
+      isAccessible: room.isAccessible || false,
+      amenities: room.amenities || [],
+      images: room.images || [],
+    });
+    setEditRoomError(null);
+  };
+
+  const handleToggleEditRoomAmenity = (amenity: string) => {
+    setEditRoomForm((prev) => ({
+      ...prev,
+      amenities: prev.amenities.includes(amenity)
+        ? prev.amenities.filter((a) => a !== amenity)
+        : [...prev.amenities, amenity],
+    }));
+  };
+
+  const handleUpdateRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRoomForEdit) return;
+    setEditRoomSubmitting(true);
+    setEditRoomError(null);
+
+    try {
+      await api.patch(`/portal/rooms/${selectedRoomForEdit._id}`, {
+        name: editRoomForm.name,
+        code: editRoomForm.code,
+        category: editRoomForm.category,
+        viewType: editRoomForm.viewType,
+        outdoorSpace: editRoomForm.outdoorSpace,
+        description: editRoomForm.description,
+        maxOccupancy: { adults: Number(editRoomForm.adults), children: Number(editRoomForm.children) },
+        bedConfig: editRoomForm.bedConfig,
+        bedding: {
+          primaryBed: editRoomForm.primaryBed,
+          bedCount: Number(editRoomForm.bedCount),
+          allowsRollaway: editRoomForm.allowsRollaway,
+          rollawayFee: Number(editRoomForm.rollawayFee),
+          allowsCrib: editRoomForm.allowsCrib,
+        },
+        bathroom: {
+          hasTub: editRoomForm.hasTub,
+          hasWalkInShower: editRoomForm.hasWalkInShower,
+          hasDoubleVanity: editRoomForm.hasDoubleVanity,
+          bathroomCount: Number(editRoomForm.bathroomCount),
+        },
+        roomSizeSqm: Number(editRoomForm.roomSizeSqm),
+        roomSizeSqft: Number(editRoomForm.roomSizeSqft),
+        totalUnits: Number(editRoomForm.totalUnits),
+        basePricePerNight: Number(editRoomForm.basePricePerNight),
+        pricing: {
+          basePricePerNight: Number(editRoomForm.basePricePerNight),
+          extraAdultRate: Number(editRoomForm.extraAdultRate),
+          extraChildRate: Number(editRoomForm.extraChildRate),
+        },
+        mealPlan: editRoomForm.mealPlan,
+        isSmokingAllowed: editRoomForm.isSmokingAllowed,
+        isAccessible: editRoomForm.isAccessible,
+        amenities: editRoomForm.amenities,
+        images: editRoomForm.images,
+      });
+
+      await loadData();
+      setSelectedRoomForEdit(null);
+      if (selectedRoomForInspection && selectedRoomForInspection._id === selectedRoomForEdit._id) {
+        setSelectedRoomForInspection(null);
+      }
+      setSuccessBanner('Room details and photos updated successfully!');
+      setTimeout(() => setSuccessBanner(null), 3500);
+    } catch (err: any) {
+      setEditRoomError(err.response?.data?.error?.message || 'Failed to update room type');
+    } finally {
+      setEditRoomSubmitting(false);
+    }
+  };
+
+  const handleAddCustomAmenity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = customAmenityInput.trim();
+    if (!trimmed) return;
+    if (trimmed.length < 2) {
+      setCustomAmenityError('Amenity name must be at least 2 characters.');
+      return;
+    }
+    const currentAmenities = property?.amenities || [];
+    if (currentAmenities.some((a) => a.toLowerCase() === trimmed.toLowerCase())) {
+      setCustomAmenityError('This amenity is already enabled for this property.');
+      return;
+    }
+
+    try {
+      const updated = [...currentAmenities, trimmed];
+      const res = await api.patch(`/portal/properties/${propertyId}`, {
+        amenities: updated,
+      });
+      setProperty(res.data.data.property);
+      setCustomAmenityInput('');
+      setCustomAmenityError(null);
+      setSuccessBanner(`Added bespoke amenity "${trimmed}"!`);
+      setTimeout(() => setSuccessBanner(null), 3000);
+    } catch (err: any) {
+      setCustomAmenityError(err.response?.data?.error?.message || 'Failed to add custom amenity');
+    }
+  };
+
+  const handleRemoveAmenity = async (amenityToRemove: string) => {
+    const updated = (property?.amenities || []).filter((a) => a !== amenityToRemove);
+    try {
+      const res = await api.patch(`/portal/properties/${propertyId}`, {
+        amenities: updated,
+      });
+      setProperty(res.data.data.property);
+    } catch (err: any) {
+      console.error('Failed to remove amenity', err);
     }
   };
 
@@ -639,33 +839,52 @@ export const PropertyDetailPage: React.FC = () => {
                     className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs hover:border-stone-400 transition-colors flex flex-col justify-between"
                   >
                     <div>
-                      {/* Optional Room Photo Header */}
-                      {coverPhoto && (
-                        <div className="relative aspect-16/9 w-full bg-stone-100 border-b border-stone-100 overflow-hidden">
-                          <img
-                            src={coverPhoto}
-                            alt={room.name}
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute top-2 left-2 flex gap-1.5">
-                            {room.category && (
-                              <span className="px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-stone-900/80 text-white backdrop-blur-xs">
-                                {room.category}
-                              </span>
-                            )}
-                            {room.mealPlan && room.mealPlan !== 'ROOM_ONLY' && (
-                              <span className="px-2 py-0.5 rounded text-[9px] font-medium bg-emerald-800/90 text-white">
-                                {MEAL_LABELS[room.mealPlan]}
-                              </span>
-                            )}
+                      {/* Interactive Room Photo Header */}
+                      <div
+                        onClick={() => {
+                          setSelectedRoomForInspection(room);
+                          setInspectionImageIndex(0);
+                        }}
+                        className="relative aspect-16/9 w-full bg-stone-100 border-b border-stone-100 overflow-hidden cursor-pointer group"
+                      >
+                        {coverPhoto ? (
+                          <>
+                            <img
+                              src={formatImageUrl(coverPhoto)}
+                              alt={room.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <div className="absolute inset-0 bg-stone-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium backdrop-blur-2xs">
+                              <Eye className="w-4 h-4" />
+                              <span>View Gallery ({room.images?.length || 0})</span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center text-stone-400 bg-stone-50 group-hover:bg-stone-100 transition-colors">
+                            <ImageIcon className="w-6 h-6 mb-1 text-stone-300" />
+                            <span className="text-[11px]">Click to view details & add photos</span>
                           </div>
-                          {room.images.length > 1 && (
-                            <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-mono bg-stone-900/70 text-white">
-                              +{room.images.length - 1} photos
+                        )}
+
+                        <div className="absolute top-2 left-2 flex gap-1.5 pointer-events-none">
+                          {room.category && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-stone-900/80 text-white backdrop-blur-xs">
+                              {room.category}
+                            </span>
+                          )}
+                          {room.mealPlan && room.mealPlan !== 'ROOM_ONLY' && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-medium bg-emerald-800/90 text-white">
+                              {MEAL_LABELS[room.mealPlan]}
                             </span>
                           )}
                         </div>
-                      )}
+                        {room.images && room.images.length > 1 && (
+                          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded text-[9px] font-mono bg-stone-900/80 text-white backdrop-blur-xs flex items-center gap-1">
+                            <ImageIcon className="w-3 h-3" />
+                            +{room.images.length - 1} photos
+                          </span>
+                        )}
+                      </div>
 
                       <div className="p-5">
                         <div className="flex items-start justify-between gap-3 mb-2">
@@ -778,6 +997,30 @@ export const PropertyDetailPage: React.FC = () => {
                         )}
                       </div>
                     </div>
+
+                    {/* Room Action Bar */}
+                    <div className="flex items-center justify-between px-5 py-3 bg-stone-50/70 border-t border-stone-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedRoomForInspection(room);
+                          setInspectionImageIndex(0);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 hover:text-stone-900 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-stone-500" />
+                        <span>View Gallery & Specs ({room.images?.length || 0})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openEditRoomModal(room)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-stone-200 hover:border-stone-400 text-stone-700 hover:text-stone-900 rounded-md text-xs font-medium transition-colors cursor-pointer shadow-xs"
+                      >
+                        <Edit3 className="w-3 h-3 text-stone-500" />
+                        <span>Edit Room</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -788,24 +1031,86 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Tab 2: Property Media Gallery */}
       {activeTab === 'media' && (
-        <div className="bg-white border border-stone-200 rounded-xl p-6 shadow-xs space-y-5">
-          <div>
-            <h2 className="text-sm font-medium text-stone-900">Property Media Gallery</h2>
-            <p className="text-xs text-stone-500">
-              High-resolution imagery of property exterior, lobby, facilities, and surroundings.
-            </p>
+        <div className="bg-white border border-stone-200 rounded-xl p-6 shadow-xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
+            <div>
+              <h2 className="text-sm font-medium text-stone-900">Property Media Gallery</h2>
+              <p className="text-xs text-stone-500">
+                High-resolution imagery of property exterior, lobby, facilities, and surroundings.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {isSavingGallery && (
+                <span className="text-xs text-stone-500 flex items-center gap-1.5">
+                  <div className="w-3 h-3 border-2 border-stone-300 border-t-stone-800 rounded-full animate-spin"></div>
+                  <span>Saving changes...</span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => handleSaveGallery()}
+                disabled={isSavingGallery}
+                className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Media Changes</span>
+              </button>
+            </div>
           </div>
 
-          <ImageUploader
-            label="Property Photos"
-            helperText="Drag and drop photos or enter image URLs. The first image will be used as the primary cover photo."
-            images={property.gallery || []}
-            onChange={handleSaveGallery}
-            maxImages={16}
-          />
-          {isSavingGallery && (
-            <span className="text-xs text-stone-500 block">Saving gallery changes...</span>
-          )}
+          {/* Active Cover Preview Banner */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                Primary Cover Preview
+              </span>
+              <span className="text-[11px] text-stone-400">
+                {mediaGallery.length} / 16 photos stored
+              </span>
+            </div>
+            {mediaGallery.length > 0 ? (
+              <div className="relative aspect-21/9 sm:aspect-3/1 w-full rounded-xl overflow-hidden border border-stone-200 bg-stone-900 shadow-xs">
+                <img
+                  src={formatImageUrl(mediaGallery[0])}
+                  alt={property.name}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent flex flex-col justify-end p-5 text-white">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-stone-900/80 text-white backdrop-blur-xs w-max mb-1.5 border border-white/10">
+                    <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                    Primary Cover Photo
+                  </span>
+                  <h3 className="text-base sm:text-lg font-serif font-normal">{property.name}</h3>
+                  <p className="text-[11px] text-stone-300">
+                    This photo represents your property across marketplace search cards and booking listings.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-8 border border-dashed border-stone-200 rounded-xl bg-stone-50/50 text-center space-y-1.5">
+                <ImageIcon className="w-7 h-7 text-stone-400 mx-auto" />
+                <p className="text-xs text-stone-700 font-medium">No Cover Photo Uploaded</p>
+                <p className="text-[11px] text-stone-400">
+                  Upload photos below. The first photo will automatically serve as your property cover.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Interactive Image Uploader */}
+          <div className="pt-2 border-t border-stone-100">
+            <ImageUploader
+              label="Property Media Photos"
+              helperText="Upload photos or enter direct URLs. Hover over any photo to set it as Primary Cover or remove it."
+              images={mediaGallery}
+              onChange={(newUrls) => {
+                setMediaGallery(newUrls);
+                handleSaveGallery(newUrls);
+              }}
+              maxImages={16}
+              allowCoverSelection={true}
+            />
+          </div>
         </div>
       )}
 
@@ -926,20 +1231,113 @@ export const PropertyDetailPage: React.FC = () => {
       {/* Tab 4: Property Amenities & Details */}
       {activeTab === 'details' && (
         <div className="bg-white border border-stone-200 rounded-xl p-6 shadow-xs space-y-6">
-          <div>
-            <h2 className="text-sm font-medium text-stone-900">Amenities Taxonomy</h2>
-            <p className="text-xs text-stone-500">
-              Standard hotel amenities indexed for discovery and filtering.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
+            <div>
+              <h2 className="text-sm font-medium text-stone-900">Amenities & Bespoke Features</h2>
+              <p className="text-xs text-stone-500">
+                Select from standard hospitality taxonomies or add unique custom amenities.
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-[11px] font-mono text-stone-500">
+                {property.amenities?.length || 0} active amenities
+              </span>
+            </div>
           </div>
 
-          <div className="space-y-5">
+          {/* Section A: Currently Active Amenities Panel */}
+          <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/70 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Currently Active Amenities ({property.amenities?.length || 0})</span>
+              </span>
+              <span className="text-[10px] text-stone-400">
+                Click × on any chip to remove
+              </span>
+            </div>
+
+            {property.amenities && property.amenities.length > 0 ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {property.amenities.map((amenity) => (
+                  <span
+                    key={amenity}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs"
+                  >
+                    <Check className="w-3 h-3 text-emerald-400" />
+                    <span>{amenity}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAmenity(amenity)}
+                      title={`Remove ${amenity}`}
+                      className="ml-1 p-0.5 rounded-full hover:bg-stone-700 text-stone-300 hover:text-white transition-colors cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-stone-400 italic py-2">
+                No amenities currently selected for this property. Select from the categories below or add your custom amenities.
+              </p>
+            )}
+          </div>
+
+          {/* Section B: Add Custom Amenity Form */}
+          <form onSubmit={handleAddCustomAmenity} className="p-4 rounded-xl border border-stone-200 bg-white space-y-3 shadow-xs">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-stone-700" />
+              <span className="text-xs font-medium text-stone-900">Add Bespoke or Custom Amenity</span>
+            </div>
+            <p className="text-[11px] text-stone-500">
+              Provide unique property offerings not listed in the standard catalog (e.g. Private Helipad, Butler Service, Heated Plunge Pool, In-room Observatory).
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={customAmenityInput}
+                onChange={(e) => {
+                  setCustomAmenityInput(e.target.value);
+                  setCustomAmenityError(null);
+                }}
+                placeholder="e.g. Private Helipad, Dedicated Butler Service, Rooftop Observatory..."
+                className="flex-1 px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+              />
+              <button
+                type="submit"
+                disabled={!customAmenityInput.trim()}
+                className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Custom Amenity</span>
+              </button>
+            </div>
+            {customAmenityError && (
+              <p className="text-[11px] text-rose-600 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{customAmenityError}</span>
+              </p>
+            )}
+          </form>
+
+          {/* Section C: Catalog Categories */}
+          <div className="space-y-6 pt-2">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                Standard Catalog Taxonomy
+              </span>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Click any tag to toggle it on or off for this property.
+              </p>
+            </div>
+
             {amenitiesCatalog.map((catGroup) => (
-              <div key={catGroup.category} className="space-y-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+              <div key={catGroup.category} className="space-y-2.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold block">
                   {catGroup.category}
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {catGroup.items.map((amenity) => {
                     const isSelected = property.amenities?.includes(amenity);
                     return (
@@ -959,19 +1357,626 @@ export const PropertyDetailPage: React.FC = () => {
                             console.error('Failed to toggle amenity', e);
                           }
                         }}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-stone-900 text-white border-stone-900'
-                            : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'
+                            ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                            : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400 hover:bg-stone-50'
                         }`}
                       >
-                        {amenity}
+                        {isSelected && <Check className="w-3 h-3 text-emerald-400" />}
+                        <span>{amenity}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Room Gallery & Inspector Lightbox Modal */}
+      {selectedRoomForInspection && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/70 backdrop-blur-xs">
+          <div className="bg-white border border-stone-200 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-5 border-b border-stone-200">
+              <div className="flex items-center gap-2.5">
+                <h3 className="text-lg font-serif text-stone-900 font-normal">
+                  {selectedRoomForInspection.name}
+                </h3>
+                <span className="px-2 py-0.5 rounded font-mono text-[10px] bg-stone-100 text-stone-700 uppercase">
+                  {selectedRoomForInspection.code}
+                </span>
+                {selectedRoomForInspection.category && (
+                  <span className="px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-stone-900 text-white">
+                    {selectedRoomForInspection.category}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => setSelectedRoomForInspection(null)}
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-6">
+              {/* Photo Gallery Viewer */}
+              {selectedRoomForInspection.images && selectedRoomForInspection.images.length > 0 ? (
+                <div className="space-y-3">
+                  <div className="relative aspect-16/9 sm:aspect-21/9 w-full rounded-xl overflow-hidden bg-stone-900 flex items-center justify-center">
+                    <img
+                      src={formatImageUrl(selectedRoomForInspection.images[inspectionImageIndex])}
+                      alt={`${selectedRoomForInspection.name} photo ${inspectionImageIndex + 1}`}
+                      className="w-full h-full object-contain"
+                    />
+
+                    {/* Prev / Next Arrows */}
+                    {selectedRoomForInspection.images.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setInspectionImageIndex((prev) =>
+                              prev === 0 ? selectedRoomForInspection.images.length - 1 : prev - 1
+                            )
+                          }
+                          className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-stone-900/70 hover:bg-stone-900 text-white backdrop-blur-xs transition-colors cursor-pointer"
+                        >
+                          <ChevronLeft className="w-5 h-5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setInspectionImageIndex((prev) =>
+                              prev === selectedRoomForInspection.images.length - 1 ? 0 : prev + 1
+                            )
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-stone-900/70 hover:bg-stone-900 text-white backdrop-blur-xs transition-colors cursor-pointer"
+                        >
+                          <ChevronRight className="w-5 h-5" />
+                        </button>
+                      </>
+                    )}
+
+                    {/* Image Counter */}
+                    <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-md text-xs font-mono bg-stone-900/80 text-white backdrop-blur-xs">
+                      {inspectionImageIndex + 1} / {selectedRoomForInspection.images.length}
+                    </div>
+                  </div>
+
+                  {/* Thumbnail Strip */}
+                  {selectedRoomForInspection.images.length > 1 && (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {selectedRoomForInspection.images.map((img, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setInspectionImageIndex(idx)}
+                          className={`relative w-20 h-14 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                            idx === inspectionImageIndex
+                              ? 'border-stone-900 ring-2 ring-stone-900/20'
+                              : 'border-transparent opacity-60 hover:opacity-100'
+                          }`}
+                        >
+                          <img
+                            src={formatImageUrl(img)}
+                            alt={`Thumbnail ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-8 border border-dashed border-stone-200 rounded-xl bg-stone-50/50 text-center space-y-2">
+                  <ImageIcon className="w-8 h-8 text-stone-400 mx-auto" />
+                  <p className="text-xs font-medium text-stone-700">No photos uploaded for this room type</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const room = selectedRoomForInspection;
+                      setSelectedRoomForInspection(null);
+                      openEditRoomModal(room);
+                    }}
+                    className="mt-2 px-3 py-1.5 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors cursor-pointer"
+                  >
+                    Upload Room Photos
+                  </button>
+                </div>
+              )}
+
+              {/* Specs & Attributes Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-stone-100">
+                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                    Pricing & Sellable Inventory
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-xs text-stone-600">Base Price:</span>
+                    <span className="text-base font-serif font-normal text-stone-900">
+                      {selectedRoomForInspection.basePricePerNight?.toLocaleString()} PKR / night
+                    </span>
+                  </div>
+                  {selectedRoomForInspection.pricing?.extraAdultRate ? (
+                    <div className="flex justify-between text-xs text-stone-600">
+                      <span>Extra Adult Rate:</span>
+                      <span>+{selectedRoomForInspection.pricing.extraAdultRate.toLocaleString()} PKR / night</span>
+                    </div>
+                  ) : null}
+                  {selectedRoomForInspection.pricing?.extraChildRate ? (
+                    <div className="flex justify-between text-xs text-stone-600">
+                      <span>Extra Child Rate:</span>
+                      <span>+{selectedRoomForInspection.pricing.extraChildRate.toLocaleString()} PKR / night</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between text-xs text-stone-600 pt-1 border-t border-stone-200/60">
+                    <span>Sellable Units:</span>
+                    <span className="font-medium text-stone-900">{selectedRoomForInspection.totalUnits} rooms</span>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                    Room Dimensions & Layout
+                  </span>
+                  <div className="flex justify-between text-xs text-stone-600">
+                    <span>Floor Area:</span>
+                    <span className="font-mono text-stone-900">
+                      {selectedRoomForInspection.roomSizeSqm} m² / {selectedRoomForInspection.roomSizeSqft} ft²
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs text-stone-600">
+                    <span>Outdoor Space:</span>
+                    <span>{OUTDOOR_LABELS[selectedRoomForInspection.outdoorSpace || 'NONE']}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-stone-600">
+                    <span>View Classification:</span>
+                    <span>{VIEW_LABELS[selectedRoomForInspection.viewType || 'CITY_VIEW']}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-stone-600 pt-1 border-t border-stone-200/60">
+                    <span>Meal Arrangement:</span>
+                    <span className="font-medium text-emerald-800">
+                      {MEAL_LABELS[selectedRoomForInspection.mealPlan || 'ROOM_ONLY']}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Occupancy, Bedding & Bath Specs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2 text-xs">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                    Occupancy & Bed Setup
+                  </span>
+                  <p className="text-stone-800 font-medium">
+                    Max Occupancy: {selectedRoomForInspection.maxOccupancy.adults} Adults, {selectedRoomForInspection.maxOccupancy.children} Children
+                  </p>
+                  <p className="text-stone-600">Bed: {selectedRoomForInspection.bedConfig}</p>
+                  {selectedRoomForInspection.bedding && (
+                    <p className="text-stone-500 text-[11px]">
+                      {selectedRoomForInspection.bedding.allowsRollaway
+                        ? `Rollaway bed permitted (+${selectedRoomForInspection.bedding.rollawayFee?.toLocaleString()} PKR)`
+                        : 'No rollaway beds'}
+                      {selectedRoomForInspection.bedding.allowsCrib ? ' · Baby crib available' : ''}
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2 text-xs">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                    Bathroom Specifications
+                  </span>
+                  <p className="text-stone-800 font-medium">
+                    {selectedRoomForInspection.bathroom?.bathroomCount || 1} Full Bathroom
+                  </p>
+                  <p className="text-stone-600">
+                    {selectedRoomForInspection.bathroom?.hasTub && 'Soaking Bathtub · '}
+                    {selectedRoomForInspection.bathroom?.hasWalkInShower && 'Walk-in Rain Shower · '}
+                    {selectedRoomForInspection.bathroom?.hasDoubleVanity ? 'Double Vanity' : 'Single Vanity'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Included Room Amenities */}
+              {selectedRoomForInspection.amenities && selectedRoomForInspection.amenities.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                    Room Features & Amenities
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedRoomForInspection.amenities.map((am, i) => (
+                      <span
+                        key={i}
+                        className="px-2.5 py-1 rounded-md text-xs font-medium bg-stone-100 text-stone-800 border border-stone-200/60"
+                      >
+                        {am}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer Actions */}
+            <div className="flex items-center justify-between p-5 border-t border-stone-200 bg-stone-50/50">
+              <button
+                type="button"
+                onClick={() => setSelectedRoomForInspection(null)}
+                className="px-4 py-2 border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
+              >
+                Close Viewer
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const room = selectedRoomForInspection;
+                  setSelectedRoomForInspection(null);
+                  openEditRoomModal(room);
+                }}
+                className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Room Type & Photos</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Room Modal */}
+      {selectedRoomForEdit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-2xs">
+          <div className="bg-white border border-stone-200 rounded-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-xl p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200 mb-5">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-stone-400">Inventory Management</span>
+                <h3 className="text-lg font-serif text-stone-900 font-normal">Edit Room: {selectedRoomForEdit.name}</h3>
+              </div>
+              <button
+                onClick={() => setSelectedRoomForEdit(null)}
+                className="p-1 rounded-md text-stone-400 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {editRoomError && (
+              <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                <span>{editRoomError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateRoom} className="space-y-5">
+              {/* Photo Management Section */}
+              <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/50 space-y-3">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold block">
+                  Room Photos & Visual Gallery
+                </span>
+                <ImageUploader
+                  label="Room Photos"
+                  helperText="Upload photos or add direct image URLs. First photo is used as cover for this room."
+                  images={editRoomForm.images}
+                  onChange={(imgs) => setEditRoomForm((prev) => ({ ...prev, images: imgs }))}
+                  maxImages={12}
+                  allowCoverSelection={true}
+                />
+              </div>
+
+              {/* Classification & Identity */}
+              <div className="space-y-3">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+                  1. Classification & Identity
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editRoomForm.name}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, name: e.target.value })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Code *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editRoomForm.code}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, code: e.target.value.toUpperCase() })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs font-mono uppercase text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Tier / Category</label>
+                    <select
+                      value={editRoomForm.category}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, category: e.target.value as any })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                    >
+                      <option value="STANDARD">Standard Room</option>
+                      <option value="DELUXE">Deluxe Room</option>
+                      <option value="EXECUTIVE">Executive Room</option>
+                      <option value="SUITE">Suite</option>
+                      <option value="VILLA">Private Villa</option>
+                      <option value="PENTHOUSE">Penthouse</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">View Type</label>
+                    <select
+                      value={editRoomForm.viewType}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, viewType: e.target.value as any })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                    >
+                      <option value="CITY_VIEW">City View</option>
+                      <option value="SEA_VIEW">Sea View</option>
+                      <option value="GARDEN_VIEW">Garden View</option>
+                      <option value="POOL_VIEW">Pool View</option>
+                      <option value="COURTYARD_VIEW">Courtyard View</option>
+                      <option value="MOUNTAIN_VIEW">Mountain View</option>
+                      <option value="INTERNAL">Quiet Internal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Outdoor Space</label>
+                    <select
+                      value={editRoomForm.outdoorSpace}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, outdoorSpace: e.target.value as any })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                    >
+                      <option value="NONE">No Outdoor Space</option>
+                      <option value="BALCONY">Private Balcony</option>
+                      <option value="TERRACE">Spacious Terrace</option>
+                      <option value="PATIO">Garden Patio</option>
+                      <option value="PRIVATE_POOL">Private Plunge Pool</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Description</label>
+                  <textarea
+                    rows={2}
+                    value={editRoomForm.description}
+                    onChange={(e) => setEditRoomForm({ ...editRoomForm, description: e.target.value })}
+                    className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Pricing & Inventory */}
+              <div className="space-y-3 pt-3 border-t border-stone-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+                  2. Pricing & Sellable Inventory
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Base Price (PKR) *</label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={editRoomForm.basePricePerNight}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, basePricePerNight: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Extra Adult (PKR)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editRoomForm.extraAdultRate}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, extraAdultRate: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Extra Child (PKR)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editRoomForm.extraChildRate}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, extraChildRate: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Sellable Units *</label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      value={editRoomForm.totalUnits}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, totalUnits: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Meal Plan</label>
+                    <select
+                      value={editRoomForm.mealPlan}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, mealPlan: e.target.value as any })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                    >
+                      <option value="ROOM_ONLY">Room Only</option>
+                      <option value="BREAKFAST_INCLUDED">Breakfast Included</option>
+                      <option value="HALF_BOARD">Half Board</option>
+                      <option value="ALL_INCLUSIVE">All Inclusive</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Area (m²)</label>
+                    <input
+                      type="number"
+                      value={editRoomForm.roomSizeSqm}
+                      onChange={(e) => {
+                        const sqm = Number(e.target.value);
+                        setEditRoomForm({
+                          ...editRoomForm,
+                          roomSizeSqm: sqm,
+                          roomSizeSqft: Math.round(sqm * 10.764),
+                        });
+                      }}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Area (sqft)</label>
+                    <input
+                      type="number"
+                      value={editRoomForm.roomSizeSqft}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, roomSizeSqft: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Occupancy & Bedding */}
+              <div className="space-y-3 pt-3 border-t border-stone-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+                  3. Occupancy, Bedding & Bath
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Adults *</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={editRoomForm.adults}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, adults: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Children</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editRoomForm.children}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, children: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Bed Configuration *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editRoomForm.bedConfig}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, bedConfig: e.target.value })}
+                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex items-center gap-2 pt-2">
+                    <input
+                      type="checkbox"
+                      id="edit-tub"
+                      checked={editRoomForm.hasTub}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, hasTub: e.target.checked })}
+                      className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+                    />
+                    <label htmlFor="edit-tub" className="text-xs text-stone-700 font-medium">Soaking Bathtub</label>
+                  </div>
+                  <div className="flex items-center gap-2 pt-2">
+                    <input
+                      type="checkbox"
+                      id="edit-shower"
+                      checked={editRoomForm.hasWalkInShower}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, hasWalkInShower: e.target.checked })}
+                      className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+                    />
+                    <label htmlFor="edit-shower" className="text-xs text-stone-700 font-medium">Walk-in Shower</label>
+                  </div>
+                  <div className="flex items-center gap-2 pt-2">
+                    <input
+                      type="checkbox"
+                      id="edit-vanity"
+                      checked={editRoomForm.hasDoubleVanity}
+                      onChange={(e) => setEditRoomForm({ ...editRoomForm, hasDoubleVanity: e.target.checked })}
+                      className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+                    />
+                    <label htmlFor="edit-vanity" className="text-xs text-stone-700 font-medium">Double Vanity</label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Room Amenities */}
+              <div className="space-y-3 pt-3 border-t border-stone-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+                  4. Room Features & Amenities
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'Private Balcony with City View',
+                    'Luxury Bathtub',
+                    'Walk-in Rain Shower',
+                    'Nespresso / Espresso Machine',
+                    'Smart 4K TV with AirPlay',
+                    'High-speed WiFi 6',
+                    'Mini Bar & Wine Cooler',
+                    'Dedicated Work Desk',
+                    'Soundproof Floor-to-Ceiling Windows',
+                    'Bathrobes & Plush Slippers',
+                    'Pillow Menu Available',
+                    'In-Room Safe (Laptop Size)',
+                  ].map((am) => {
+                    const isSelected = editRoomForm.amenities.includes(am);
+                    return (
+                      <button
+                        key={am}
+                        type="button"
+                        onClick={() => handleToggleEditRoomAmenity(am)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-stone-900 text-white border-stone-900'
+                            : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'
+                        }`}
+                      >
+                        {am}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Form Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-200">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRoomForEdit(null)}
+                  className="px-4 py-2 border border-stone-200 text-stone-600 hover:text-stone-900 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editRoomSubmitting}
+                  className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {editRoomSubmitting ? 'Saving...' : 'Save Room Changes'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

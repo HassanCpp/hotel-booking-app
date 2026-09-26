@@ -11,6 +11,14 @@ interface ImageUploaderProps {
   allowCoverSelection?: boolean;
 }
 
+export const formatImageUrl = (url?: string): string => {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  return url.startsWith('/') ? url : `/${url}`;
+};
+
 export const ImageUploader: React.FC<ImageUploaderProps> = ({
   label = 'Photos & Media',
   helperText = 'Upload JPEG, PNG, or WebP images (max 5MB each) or add image URLs.',
@@ -52,10 +60,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
           headers: { 'Content-Type': 'multipart/form-data' },
         });
 
-        // Use the returned URL (relative or absolute)
-        const fileUrl = res.data.data.url.startsWith('http')
-          ? res.data.data.url
-          : `http://localhost:5000${res.data.data.url}`;
+        const fileUrl = res.data.data.url;
         uploadedUrls.push(fileUrl);
       }
 
@@ -127,7 +132,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 className="group relative aspect-4/3 rounded-lg overflow-hidden border border-stone-200 bg-stone-100 shadow-xs"
               >
                 <img
-                  src={imgUrl}
+                  src={formatImageUrl(imgUrl)}
                   alt={`Upload ${index + 1}`}
                   className="w-full h-full object-cover"
                   onError={(e) => {
