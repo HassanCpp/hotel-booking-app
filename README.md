@@ -1,138 +1,119 @@
-# Hotel Booking App — Boutique Hospitality Client
+# Hotel Booking App — Boutique Hospitality & Luxury Marketplace Client
 
 > **Repository:** [hotel-booking-app](https://github.com/abanchaudry/hotel-booking-app)  
-> **Status:** Phase 1 (Phase A) Complete — Production-Grade Parity  
+> **Status:** Production-Ready • 0 TypeScript Compilation Errors  
 > **Core Stack:** React 19 • TypeScript (Strict) • Vite • Tailwind CSS v4 • Lucide Icons • Axios
 
 ---
 
 ## 📖 Overview
 
-The **Hotel Booking App** is a luxury hospitality frontend client providing an operational and editorial interface for multi-tenant hotel commerce:
-1. **Super Admin Platform Console:** Centralized management of hotel tenants, onboarding, credential administration, and audit trails.
-2. **Hotel Management Portal:** Scoped workspace for hotel operators to manage physical properties, luxury room catalogs, operating policies, media galleries, and account settings.
+The **Hotel Booking App** is a luxury hospitality frontend client providing an operational, administrative, and consumer-facing experience across three integrated workspaces:
+1. **Public Marketplace & Guest Commerce:** Geo-targeted home feeds, floating Airbnb-grade search pill, multi-facet property search, 5-photo bento box property pages, real-time room booking checkout, digital stay vouchers, and synchronized wishlists.
+2. **Hotel Operations Portal:** Front-desk operations board, 14-day tape chart inventory matrix, dynamic rate plan management, promotional coupons, reservation state machine (`CONFIRMED` ➔ `CHECKED_IN` ➔ `CHECKED_OUT`), and verified guest review moderation.
+3. **Super Admin Platform Console:** Platform-wide oversight, 4-step onboarding wizard, hotel tenant credentials, audit trail inspection, and marketplace destination curation.
 
 ---
 
 ## 🎨 Design Philosophy: "Minimal Luxury Hospitality + Serious Enterprise Software"
 
-The interface departs from generic "AI SaaS" aesthetics (no neon gradients, glassmorphism, or decorative clutter) in favor of high-end hotel editorial standards:
-* **Typography:** Classic `Cormorant Garamond` serif for headings paired with crisp `Plus Jakarta Sans` for UI elements and monospace for metadata tags.
-* **Color Palette:** Warm off-white background (`#FAFAF9`), deep charcoal typography (`stone-900`), muted secondary text (`stone-500`), and restrained emerald accents for active statuses.
-* **Layout Principles:** Generous but controlled whitespace, 12–16px card radii (`rounded-xl`), 8–10px control radii (`rounded-lg`), thin 1px borders (`border-stone-200`), and subtle shadows (`shadow-xs`).
-* **Visual Restraint:** Every element has a functional purpose; information density is calibrated for operational efficiency.
+The interface departs from generic SaaS clichés (no neon gradients, glassmorphism, or decorative clutter) in favor of high-end hotel editorial standards:
+* **Typography:** Classic serif typography (`font-serif`) for headings paired with crisp `font-sans` for UI controls, and uppercase monospace (`font-mono`) for metadata tags.
+* **Palette:** Warm off-white background (`#F6F9F6`), deep charcoal typography (`stone-900` / `slate-800`), muted slate secondary text (`slate-500`), and restrained forest green accents (`emerald-800` / `emerald-700`).
+* **Centered Balance:** Mathematically centered search pill and category filter strips with balanced flex columns.
+* **Visual Restraint:** Every element serves an operational or editorial purpose; information density is calibrated for clarity.
 
 ---
 
-## 🏆 Phase 1 Completed Features & Workspaces
+## 🛍️ Public Marketplace & Guest Experience
 
-### 1. 4-Step Guided Onboarding Wizard (`OnboardWizard.tsx`)
-Replaces single-screen forms with progressive disclosure:
-- **Step 1 — Hotel Identity**: Hotel name with live route slug preview (`/{slug}`), property type preference, and description.
-- **Step 2 — Contact & Region**: Contact email, phone, searchable Country dropdown, Currency, and Timezone with sensible regional defaults.
-- **Step 3 — Administrator Account**: Full name, email, password with live strength indicator (Weak / Good / Strong), and password confirmation.
-- **Step 4 — Review & Confirm**: Grouped summary cards with instant "Edit" jump links to any step before final activation.
+### 1. Geo-Targeted Discovery Home Feed (`HomePage.tsx`)
+* **Dynamic Regional Detection:** Inspects client timezone and headers via `GET /api/v1/marketplace/home-feed` to display curated destination cards (Lahore, Islamabad, Karachi, Dubai, Abu Dhabi, Riyadh).
+* **Country Switcher Pill:** Interactive quick-switcher allowing guests to toggle between regions (e.g. `Pakistan (PK)`, `UAE (AE)`, `Saudi Arabia (SA)`, `All Global`).
+* **Editorial Spotlight Banner:** Prominently showcases the super-admin designated hero property with high-res photography, star ratings, and 1-click booking link.
+* **Category Filter Strip (`CategoryFilterStrip.tsx`):** Centered filter pills for `All Stays`, `Boutique`, `Luxury Suite`, `City Center`, `Mountain View`, `Resort & Spa`, `Poolside`, and `Family Friendly`.
 
-### 2. Super Admin Platform Console (`AdminDashboard.tsx`)
-- **4 Metric Cards**: Total Hotels (with active/onboarding counts), Total Users, Properties (with published count), and Room Types.
-- **Status Filter Tabs**: Quick filtering across `All`, `Active`, `Onboarding`, `Suspended`, and `Archived` accounts with live count badges.
-- **Table Pagination**: Paginated hotel table (8 per page) with page navigation.
-- **Recent Platform Activity Feed**: Audit trail of recent administrative actions.
+### 2. Centered Floating Search Pill (`SearchPill.tsx`)
+* **Balanced Header Placement:** Centered between the logo crest and right navigation controls.
+* **Interactive Popover:** Expands into destination autocomplete, check-in/check-out date pickers with validation, and adult/child guest counters.
 
-### 3. Dedicated Hotel Management Page (`HotelDetailPage.tsx` — `/admin/hotels/:id`)
-Comprehensive tenant management via 4 dedicated tabs:
-- **Overview Tab**: Editable hotel metadata with save detection, plus editable **Primary Administrator Profile** (Full Name, Status).
-- **Properties Tab**: Aggregated property counts (Total, Published, Draft) and room inventory statistics.
-- **Activity Tab**: Real-time tenant audit trail showing all actions performed on the account.
-- **Credentials Tab**: Super Admin password reset and login email update forms.
+### 3. Faceted Search Results (`SearchResultsPage.tsx` — `/search`)
+* Multi-parameter URL search synchronization (`city`, `checkIn`, `checkOut`, `adults`, `category`).
+* Filter sidebar with live price range slider, star rating filters, property types, and hotel amenities.
+* Sort dropdown: `Featured`, `Price: Low to High`, `Price: High to Low`, `Highest Rated`.
 
-### 4. Hotel Portal Dashboard (`PortalDashboard.tsx` — `/portal`)
-- **4 Summary Metric Cards**: Total Properties, Published Properties, Draft Properties, and Room Types.
-- **Tenant Metadata Bar**: Live status badge, contact email, currency/region, timezone, and shortcut link to Settings.
-- **Property Catalog Cards**: Direct links to property management with publication status indicators.
+### 4. Luxury Property Detail Page (`PropertyDetailPage.tsx` — `/properties/:slug`)
+* **5-Photo Bento Box Gallery:** High-res editorial photo layout with full gallery view modal.
+* **Property Highlights & Amenities:** Organized room features, dining, wellness, and 24/7 concierge offerings.
+* **Room Availability Selector:** Shows real-time available room types for selected dates, capacity chips, bedding arrangements, and live calculated pricing.
+* **Operating House Policies:** Clear disclosure of check-in/out times, cancellation terms, pet policies, and smoking rules.
+* **Airbnb 6-Category Rating Breakdown:** Verified breakdown of Cleanliness, Accuracy, Check-in, Communication, Location, and Value.
 
-### 5. Property Management & Luxury Room Catalog (`PropertyDetailPage.tsx`)
-Four operational tabs for complete property configuration:
-- **Room Catalog Tab**:
-  - **Luxury Room Attributes**: Classification tier (`Standard`, `Deluxe`, `Suite`, `Villa`, `Penthouse`), View/Outlook (`Sea View`, `City Skyline`, `Garden View`), Outdoor Space (`Balcony`, `Terrace`, `Private Pool`), Dual dimensions (`m²` and `ft²` with auto-conversion).
-  - **Bedding & Extra Beds**: Primary bed type and count, Baby Crib allowed, Rollaway Bed allowed with custom nightly surcharge.
-  - **Luxury Bathrooms**: Deep Soaking Tub, Walk-in Rain Shower, Double Vanity, and bathroom count.
-  - **Pricing & Meal Plans**: Base nightly price, Extra Adult Fee, Extra Child Fee, and Meal Plans (`Room Only`, `Breakfast Included`, `Half Board`, `All Inclusive`).
-  - **Card Display**: Thumbnail preview with extra photo counter, luxury tag chips, and occupancy/amenity summaries.
-- **Property Media Tab**: Dedicated high-resolution image gallery manager.
-- **Operating Policies Tab**: Cancellation terms, deadline hours, pet policies, smoking rules, and child policies.
-- **Amenities Taxonomy Tab**: Standard hotel amenities indexed for discovery.
-- **Publication Readiness Validator**: Interactive checklist verifying location, rooms, units, and cancellation policy before allowing marketplace publication.
+### 5. Multi-Step Checkout Page (`CheckoutPage.tsx` — `/checkout`)
+* **Price Transparency:** Itemized room rates, occupancy surcharges, regional taxes (16%), and optional luxury add-ons (Airport Chauffeur, Breakfast Buffet, Spa Passes).
+* **Promo Code Engine:** Live redemption against `/api/v1/marketplace/promo/validate` with immediate discount reflection.
+* **Idempotency Safeguard:** Generates a unique submission key to eliminate double charges and duplicate bookings.
 
-### 6. Image Upload & Gallery Component (`ImageUploader.tsx`)
-- Drag-and-drop or file picker multi-image upload to backend `/portal/upload`.
-- Direct URL entry for external/CDN images.
-- Thumbnail preview grid with "Set Primary Cover" and "Remove" actions.
-- Integrated across both Property media galleries and Room type catalogs.
+### 6. Guest Reservations & Digital Stay Voucher
+* **My Reservations (`GuestBookingsPage.tsx` — `/guest/bookings`):** Active and past stays with live status chips (`CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`, `CANCELLED`).
+* **Digital Stay Voucher (`GuestVoucherPage.tsx` — `/guest/bookings/:id/voucher`):** Printable, luxury reservation voucher with QR verification mockup, guest access instructions, and property contact details.
+* **Post-Stay Review Modal:** Guests can submit a 6-category verified review after checking out.
 
-### 7. Hotel Portal Settings (`SettingsPage.tsx` — `/portal/settings`)
-- **Hotel Profile Tab**: Hotel operators can update their own hotel name, contact email, and phone.
-- **Account Security Tab**: Self-service password change and email update with current password verification.
+### 7. Synchronized Wishlist System (`WishlistPage.tsx` — `/wishlist`)
+* **Navbar Heart Counter:** Persistent badge in the top navigation showing current saved stay count.
+* **Dual-Layer Persistence:**
+  * Anonymous visitors: saved locally in `localStorage` across browser reloads.
+  * Authenticated guests: automatically synchronized with MongoDB backend endpoints (`/api/v1/guest/saved-properties`).
+* **Optimistic Toggling:** Immediate heart animation and instant removal when un-hearting items on the wishlist page.
+* **Luxury Empty State:** Custom editorial message with "Explore Properties" CTA when no stays are saved.
 
 ---
 
-## 🛠 Tech Stack
+## 🏨 Hotel Operations Portal (`/portal`)
 
-- **Framework:** React 19
-- **Build Tool:** Vite
-- **Language:** TypeScript (Strict Mode)
-- **Styling:** Tailwind CSS v4
-- **Icons:** Lucide React
-- **HTTP Client:** Axios (with automatic token attachment and silent refresh interceptors)
-- **Routing:** React Router v7
-
----
-
-## 📁 Project Structure
-
-```text
-src/
-├── api/                       # Axios client with interceptors & auto-refresh
-│   └── client.ts
-├── context/                   # AuthContext & session state
-│   └── AuthContext.tsx
-├── components/
-│   ├── common/                # Shared UI & route guards
-│   │   ├── ProtectedRoute.tsx
-│   │   └── ImageUploader.tsx  # Drag & drop / URL media uploader
-│   └── admin/
-│       └── OnboardWizard.tsx  # 4-step hotel onboarding wizard
-├── layouts/                   # Workspace shells
-│   ├── AdminLayout.tsx        # Super Admin shell
-│   └── PortalLayout.tsx       # Hotel Portal shell with sub-navigation
-├── pages/
-│   ├── auth/
-│   │   └── LoginPage.tsx      # Editorial login with 1-click demo accounts
-│   ├── admin/
-│   │   ├── AdminDashboard.tsx # Platform analytics & tenant table
-│   │   └── HotelDetailPage.tsx# 4-tab hotel management page
-│   └── portal/
-│       ├── PortalDashboard.tsx# Property catalog & quick metrics
-│       ├── PropertyDetailPage.tsx # Rooms, media, policies, & amenities
-│       └── SettingsPage.tsx   # Self-service profile & security settings
-├── types/                     # Shared TypeScript interfaces
-├── App.tsx                    # Route hierarchy & protection
-├── index.css                  # Tailwind v4 import & custom typography
-└── main.tsx                   # Application entry point
-```
+* **Operations Dashboard (`PortalDashboard.tsx`):** Today's Front-Desk board displaying expected check-ins, check-outs, in-house guests, and active properties.
+* **Tape Chart Availability Matrix (`AvailabilityCalendarPage.tsx`):** 14-day PMS grid showing total, booked, and remaining units per room type with manual stop-sell overrides.
+* **Dynamic Rate Plans (`RatePlansPage.tsx`):** Weekend discounts, early-bird promotions, and seasonal surges.
+* **Promotional Discount Codes (`PromoCodesPage.tsx`):** Create and track custom coupon codes with usage caps and minimum spend requirements.
+* **Reservations Management (`ReservationsPage.tsx`, `BookingDetailPage.tsx`):** Complete booking ledger with status transitions (`Confirm`, `Check-In`, `Check-Out`, `Cancel`).
+* **Verified Reviews & Management Replies (`ReviewsManagementPage.tsx`):** Monitor guest feedback and publish public hotel management responses.
+* **Property & Room Catalog (`PropertyDetailPage.tsx`):** Edit room specs, bedding configurations, bathroom luxury fixtures, policies, and upload media galleries.
+* **Portal Settings (`SettingsPage.tsx`):** Self-service hotel profile management and account security.
 
 ---
 
-## 🧭 Routing Hierarchy
+## 👑 Super Admin Platform Console (`/admin`)
+
+* **Platform KPI Analytics (`AdminDashboard.tsx`):** Registered hotels, active vs onboarding tenants, total room inventory, and platform activity logs.
+* **4-Step Onboarding Wizard (`OnboardWizard.tsx`):** Seamless creation of new hotel accounts and primary administrator credentials.
+* **Hotel Management & Credential Reset (`HotelDetailPage.tsx`):** Edit tenant metadata, reset administrator passwords, update emails, and inspect audit logs.
+* **Marketplace Curation (`MarketplaceCurationTab.tsx`):** Real-time management of featured home destinations, display priorities, and homepage spotlight hotel designations.
+
+---
+
+## 🧭 Complete Application Routing
 
 | Path | Access | Component | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/login` | Public | `LoginPage` | Authentication with demo logins |
-| `/admin` | `SUPER_ADMIN` | `AdminDashboard` | Platform analytics & hotel accounts |
-| `/admin/hotels/:hotelId` | `SUPER_ADMIN` | `HotelDetailPage` | Dedicated hotel management & credentials |
-| `/portal` | `HOTEL_ADMIN`, `HOTEL_STAFF` | `PortalDashboard` | Hotel properties & overview metrics |
-| `/portal/properties/:propertyId` | `HOTEL_ADMIN`, `HOTEL_STAFF` | `PropertyDetailPage` | Room catalog, media, policies, & amenities |
-| `/portal/settings` | `HOTEL_ADMIN`, `HOTEL_STAFF` | `SettingsPage` | Profile & account security management |
+| `/` | Public | `HomePage` | Geo-targeted home feed & destinations |
+| `/search` | Public | `SearchResultsPage` | Filterable property search results |
+| `/properties/:slug` | Public | `MarketplacePropertyDetailPage`| Luxury property page, bento box & rooms |
+| `/checkout` | Public / Guest | `CheckoutPage` | Booking confirmation & promo engine |
+| `/wishlist` | Public / Guest | `WishlistPage` | Saved properties with dual persistence |
+| `/guest/bookings` | `GUEST` | `GuestBookingsPage` | Guest reservation history & reviews |
+| `/guest/bookings/:id/voucher` | `GUEST` | `GuestVoucherPage` | Printable luxury digital stay voucher |
+| `/login` | Public | `LoginPage` | Editorial sign-in with 1-click demo logins |
+| `/admin` | `SUPER_ADMIN` | `AdminDashboard` | Platform KPIs & hotel account ledger |
+| `/admin/hotels/:hotelId`| `SUPER_ADMIN` | `HotelDetailPage` | Tenant detail, audit logs & credentials |
+| `/portal` | `HOTEL_ADMIN` | `PortalDashboard` | Front-desk operations board & properties|
+| `/portal/properties/:propertyId`| `HOTEL_ADMIN`| `PropertyDetailPage`| Room catalog, media, & policies |
+| `/portal/availability`| `HOTEL_ADMIN` | `AvailabilityCalendarPage` | 14-day tape chart inventory matrix |
+| `/portal/rate-plans` | `HOTEL_ADMIN` | `RatePlansPage` | Dynamic seasonal & weekend pricing |
+| `/portal/promo-codes`| `HOTEL_ADMIN` | `PromoCodesPage` | Promotional coupons & usage limits |
+| `/portal/reservations`| `HOTEL_ADMIN`| `ReservationsPage` | Reservations ledger & lifecycle actions |
+| `/portal/reservations/:id`| `HOTEL_ADMIN`| `BookingDetailPage`| Guest details, pricing & folio |
+| `/portal/reviews` | `HOTEL_ADMIN` | `ReviewsManagementPage` | Review moderation & management replies |
+| `/portal/settings` | `HOTEL_ADMIN` | `SettingsPage` | Tenant profile & password settings |
 
 ---
 
@@ -147,22 +128,34 @@ src/
 npm install
 ```
 
-### 3. Running Development Server
+### 3. Environment Configuration
+Create a `.env` file from the example template:
+```bash
+cp .env.example .env
+```
+
+Ensure `.env` contains:
+```env
+VITE_API_BASE_URL=http://localhost:5000/api/v1
+```
+
+### 4. Running Development Server
 ```bash
 npm run dev
 ```
 Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
-### 4. Production Build Verification
+### 5. Production Build Verification
 ```bash
 npm run build
 ```
 
 ---
 
-## 🔑 Demo Access
+## 🔑 Demo Access Credentials
 
-The `/login` screen includes pre-configured demo account buttons:
-* **Super Admin (`Fill ↵`):** `superadmin@hotelagent.com` / `Admin123!`
-* **Hotel A Admin (`Fill ↵`):** `admin@heritagehotel.com` / `Heritage123!`
-* **Hotel B Admin (`Fill ↵`):** `admin@sereneresort.com` / `Oasis123!`
+The `/login` screen includes convenient 1-click test credentials:
+* **Super Admin:** `superadmin@hotelagent.com` / `Admin123!`
+* **Hotel A Admin:** `admin@heritagehotel.com` / `Heritage123!` (*The Grand Heritage Mall Road*, Lahore)
+* **Hotel B Admin:** `admin@sereneresort.com` / `Oasis123!` (*Serene Oasis Beach & Spa*, Karachi)
+* **Demo Guest:** `guest@hotelai.com` / `Guest123!` (*Hamza Farooq* — pre-seeded bookings & wishlist)

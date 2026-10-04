@@ -165,7 +165,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 </div>
 
                 {isCover && (
-                  <div className="absolute top-1.5 left-1.5 bg-stone-900/80 text-white px-1.5 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase">
+                  <div className="absolute top-2 left-2 bg-emerald-800/90 text-white px-2 py-0.5 rounded-md text-[9px] font-mono tracking-wider uppercase font-semibold shadow-xs">
                     Primary Cover
                   </div>
                 )}
@@ -185,7 +185,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
               e.preventDefault();
               handleFileUpload(e.dataTransfer.files);
             }}
-            className="border border-dashed border-stone-300 hover:border-stone-500 rounded-lg p-4 text-center cursor-pointer bg-stone-50/40 hover:bg-stone-50 transition-colors"
+            className="border-2 border-dashed border-emerald-200 hover:border-emerald-400 rounded-2xl p-5 text-center cursor-pointer bg-emerald-50/20 hover:bg-emerald-50/50 transition-all"
           >
             <input
               ref={fileInputRef}
@@ -197,19 +197,19 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
             />
             <div className="flex flex-col items-center justify-center gap-1.5">
               {isUploading ? (
-                <div className="flex items-center gap-2 text-xs text-stone-600">
-                  <Loader2 className="w-4 h-4 animate-spin text-stone-800" />
+                <div className="flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
                   <span>Uploading photos...</span>
                 </div>
               ) : (
                 <>
-                  <div className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-600">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 border border-emerald-200">
                     <Upload className="w-4 h-4" />
                   </div>
-                  <div className="text-xs text-stone-700">
-                    <span className="font-medium text-stone-900 underline">Click to upload</span> or drag and drop
+                  <div className="text-xs text-slate-700">
+                    <span className="font-semibold text-emerald-700 underline">Click to upload</span> or drag and drop
                   </div>
-                  <span className="text-[10px] text-stone-400 font-mono">
+                  <span className="text-[10px] text-slate-400 font-mono">
                     JPEG, PNG, WebP up to 5MB
                   </span>
                 </>
@@ -218,11 +218,11 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
           </div>
 
           {/* Alternative: Add by URL */}
-          <div className="flex items-center justify-between text-[11px] text-stone-500">
+          <div className="flex items-center justify-between text-[11px] text-slate-500">
             <button
               type="button"
               onClick={() => setShowUrlInput(!showUrlInput)}
-              className="inline-flex items-center gap-1 text-stone-600 hover:text-stone-900 underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-medium underline cursor-pointer"
             >
               <LinkIcon className="w-3 h-3" />
               <span>{showUrlInput ? 'Hide URL input' : 'Or add via image URL'}</span>
@@ -236,11 +236,11 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 placeholder="https://images.unsplash.com/photo-..."
-                className="flex-1 px-3 py-1.5 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 cursor-pointer"
+                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold shadow-xs shadow-emerald-900/10 cursor-pointer active:scale-95 transition-all"
               >
                 Add URL
               </button>

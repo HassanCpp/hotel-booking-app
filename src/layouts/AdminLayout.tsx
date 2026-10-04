@@ -1,58 +1,80 @@
 import React from 'react';
-import { Outlet, Link, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut } from 'lucide-react';
+import { LogOut, Hotel, ShieldCheck } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async () => {
     await logout();
     navigate('/login');
   };
 
+  const isTenantsActive = location.pathname.startsWith('/admin');
+
   return (
-    <div className="min-h-screen bg-[#FAFAF9] flex flex-col">
+    <div className="min-h-screen bg-[#F6F9F6] flex flex-col text-slate-800">
       {/* Top Admin Header */}
-      <header className="sticky top-0 z-50 bg-white border-b border-stone-200 px-6 py-3.5 flex items-center justify-between">
+      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-emerald-100/80 px-6 py-3.5 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-md bg-stone-900 text-white flex items-center justify-center font-serif font-medium text-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-800 to-emerald-600 text-white flex items-center justify-center font-serif font-bold text-sm shadow-sm shadow-emerald-800/25">
               H
             </div>
-            <span className="font-serif text-base tracking-tight font-medium text-stone-900">
-              Super Admin Console
-            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-serif text-base tracking-tight font-medium text-slate-900 leading-none">
+                  Hotel Agent
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                  <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                  SUPER ADMIN
+                </span>
+              </div>
+              <span className="text-[10px] font-mono text-emerald-700/80 block mt-0.5 tracking-wider">
+                PLATFORM CONTROL CONSOLE
+              </span>
+            </div>
           </div>
 
-          <div className="hidden sm:flex items-center text-xs font-medium text-stone-600">
+          <div className="hidden sm:flex items-center text-xs font-medium">
             <Link
               to="/admin"
-              className="px-3 py-1.5 rounded-lg bg-stone-100 text-stone-900 flex items-center gap-1.5"
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all ${
+                isTenantsActive
+                  ? 'bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200/80'
+                  : 'text-slate-600 hover:text-emerald-800 hover:bg-emerald-50/50'
+              }`}
             >
+              <Hotel className="w-3.5 h-3.5 text-emerald-700" />
               <span>Tenants & Properties</span>
             </Link>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="hidden md:flex items-center gap-2 text-[11px] font-mono text-stone-500">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-            <span>SYSTEM ONLINE</span>
+          <div className="hidden md:flex items-center gap-2 text-[11px] font-mono text-slate-500 bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200/60">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-slate-600 font-medium">SYSTEM ONLINE</span>
           </div>
 
-          <div className="flex items-center gap-3 pl-3 border-l border-stone-200">
+          <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
             <div className="text-right hidden sm:block">
-              <span className="text-xs font-medium text-stone-900 block">{user?.fullName}</span>
-              <span className="text-[10px] uppercase font-mono text-stone-400 block tracking-wider">
+              <span className="text-xs font-semibold text-slate-900 block">{user?.fullName}</span>
+              <span className="text-[10px] uppercase font-mono text-emerald-700 block tracking-wider font-medium">
                 {user?.role}
               </span>
+            </div>
+            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-xs flex items-center justify-center border border-emerald-200">
+              {user?.fullName ? user.fullName[0] : 'A'}
             </div>
             <button
               onClick={handleLogout}
               title="Log out"
-              className="p-2 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer"
+              className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -66,8 +88,8 @@ export const AdminLayout: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-stone-200/80 py-4 px-6 text-center text-[11px] text-stone-400">
-        Enterprise Hospitality Management Infrastructure
+      <footer className="border-t border-emerald-100/60 bg-white py-4 px-6 text-center text-[11px] text-slate-400">
+        Enterprise Hospitality Management Infrastructure & Multi-Tenant Commerce
       </footer>
     </div>
   );

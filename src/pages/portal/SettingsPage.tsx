@@ -7,32 +7,32 @@ export const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+    <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8 text-slate-800">
       {/* Page Header */}
       <div className="mb-8">
-        <div className="text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-2">ACCOUNT CONFIGURATION</div>
-        <h1 className="font-serif text-3xl text-stone-900 mb-2">Settings</h1>
-        <p className="text-sm text-stone-500">Manage your hotel profile, account security, and preferences.</p>
+        <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold mb-2">ACCOUNT CONFIGURATION</div>
+        <h1 className="font-serif text-3xl text-slate-900 mb-2">Settings</h1>
+        <p className="text-sm text-slate-500">Manage your hotel profile, account security, and preferences.</p>
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex space-x-6 border-b border-stone-200 mb-8">
+      <div className="flex space-x-6 border-b border-emerald-100 mb-8">
         <button
           onClick={() => setActiveTab('profile')}
-          className={`pb-3 text-sm font-medium transition-colors cursor-pointer ${
+          className={`pb-3 text-sm font-semibold transition-all cursor-pointer border-b-2 -mb-px ${
             activeTab === 'profile'
-              ? 'text-stone-900 border-b-2 border-stone-900'
-              : 'text-stone-500 hover:text-stone-700'
+              ? 'text-emerald-800 border-emerald-700'
+              : 'text-slate-500 hover:text-emerald-800 border-transparent'
           }`}
         >
           Hotel Profile
         </button>
         <button
           onClick={() => setActiveTab('security')}
-          className={`pb-3 text-sm font-medium transition-colors cursor-pointer ${
+          className={`pb-3 text-sm font-semibold transition-all cursor-pointer border-b-2 -mb-px ${
             activeTab === 'security'
-              ? 'text-stone-900 border-b-2 border-stone-900'
-              : 'text-stone-500 hover:text-stone-700'
+              ? 'text-emerald-800 border-emerald-700'
+              : 'text-slate-500 hover:text-emerald-800 border-transparent'
           }`}
         >
           Account Security
@@ -124,18 +124,18 @@ const HotelProfileTab: React.FC = () => {
   };
 
   if (loading) {
-    return <div className="text-sm text-stone-500">Loading profile...</div>;
+    return <div className="text-sm text-slate-500">Loading profile...</div>;
   }
 
   return (
-    <div className="bg-white border border-stone-200 rounded-xl p-5 sm:p-6 shadow-xs">
+    <div className="bg-white border border-emerald-100/90 rounded-2xl p-6 sm:p-7 shadow-xs">
       <div className="mb-6">
-        <h2 className="text-[10px] font-medium text-stone-900 uppercase tracking-wider font-mono mb-1">General Information</h2>
-        <p className="text-xs text-stone-500">Update your hotel's contact details and public name.</p>
+        <h2 className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider font-mono mb-1">General Information</h2>
+        <p className="text-xs text-slate-500">Update your hotel's contact details and public name.</p>
       </div>
 
       {message && (
-        <div className={`mb-6 p-3 rounded-lg border text-xs ${
+        <div className={`mb-6 p-3.5 rounded-xl border text-xs ${
           message.type === 'success' 
             ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
             : 'bg-rose-50 border-rose-200 text-rose-800'
@@ -146,7 +146,7 @@ const HotelProfileTab: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="name" className="block text-[11px] font-medium text-stone-600 mb-1">Hotel Name</label>
+          <label htmlFor="name" className="block text-[11px] font-semibold text-slate-700 mb-1">Hotel Name</label>
           <input
             id="name"
             name="name"
@@ -154,12 +154,12 @@ const HotelProfileTab: React.FC = () => {
             required
             value={formData.name}
             onChange={handleChange}
-            className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
           />
         </div>
         
         <div>
-          <label htmlFor="contactEmail" className="block text-[11px] font-medium text-stone-600 mb-1">Contact Email</label>
+          <label htmlFor="contactEmail" className="block text-[11px] font-semibold text-slate-700 mb-1">Contact Email</label>
           <input
             id="contactEmail"
             name="contactEmail"
@@ -167,19 +167,19 @@ const HotelProfileTab: React.FC = () => {
             required
             value={formData.contactEmail}
             onChange={handleChange}
-            className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
           />
         </div>
 
         <div>
-          <label htmlFor="contactPhone" className="block text-[11px] font-medium text-stone-600 mb-1">Contact Phone</label>
+          <label htmlFor="contactPhone" className="block text-[11px] font-semibold text-slate-700 mb-1">Contact Phone</label>
           <input
             id="contactPhone"
             name="contactPhone"
             type="text"
             value={formData.contactPhone}
             onChange={handleChange}
-            className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
           />
         </div>
 
@@ -187,30 +187,30 @@ const HotelProfileTab: React.FC = () => {
           <button
             type="submit"
             disabled={!isModified || saving}
-            className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2.5 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 disabled:opacity-50 cursor-pointer shadow-sm shadow-emerald-900/10 transition-all active:scale-95"
           >
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
       </form>
 
-      <div className="mt-10 pt-8 border-t border-stone-100">
+      <div className="mt-10 pt-8 border-t border-emerald-100/60">
         <div className="mb-4">
-          <h2 className="text-[10px] font-medium text-stone-900 uppercase tracking-wider font-mono mb-1">Region Settings</h2>
-          <p className="text-xs text-stone-500">Contact platform support to change region settings.</p>
+          <h2 className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider font-mono mb-1">Region Settings</h2>
+          <p className="text-xs text-slate-500">Contact platform support to change region settings.</p>
         </div>
         <div className="grid grid-cols-3 gap-4">
-          <div>
-            <span className="block text-[10px] font-mono text-stone-500 uppercase tracking-wider mb-1">Country</span>
-            <div className="text-sm text-stone-900">{readOnlyInfo.country || '-'}</div>
+          <div className="p-4 rounded-xl bg-emerald-50/30 border border-emerald-100/70">
+            <span className="block text-[10px] font-mono text-emerald-800 uppercase tracking-wider mb-1 font-semibold">Country</span>
+            <div className="text-sm font-semibold text-slate-900">{readOnlyInfo.country || '-'}</div>
           </div>
-          <div>
-            <span className="block text-[10px] font-mono text-stone-500 uppercase tracking-wider mb-1">Currency</span>
-            <div className="text-sm text-stone-900">{readOnlyInfo.currency || '-'}</div>
+          <div className="p-4 rounded-xl bg-emerald-50/30 border border-emerald-100/70">
+            <span className="block text-[10px] font-mono text-emerald-800 uppercase tracking-wider mb-1 font-semibold">Currency</span>
+            <div className="text-sm font-semibold text-slate-900">{readOnlyInfo.currency || '-'}</div>
           </div>
-          <div>
-            <span className="block text-[10px] font-mono text-stone-500 uppercase tracking-wider mb-1">Timezone</span>
-            <div className="text-sm text-stone-900">{readOnlyInfo.timezone || '-'}</div>
+          <div className="p-4 rounded-xl bg-emerald-50/30 border border-emerald-100/70">
+            <span className="block text-[10px] font-mono text-emerald-800 uppercase tracking-wider mb-1 font-semibold">Timezone</span>
+            <div className="text-sm font-semibold text-slate-900">{readOnlyInfo.timezone || '-'}</div>
           </div>
         </div>
       </div>
@@ -284,14 +284,14 @@ const AccountSecurityTab: React.FC<{ userEmail?: string }> = ({ userEmail }) => 
   return (
     <div className="space-y-6">
       {/* Change Password Card */}
-      <div className="bg-white border border-stone-200 rounded-xl p-5 sm:p-6 shadow-xs">
+      <div className="bg-white border border-emerald-100/90 rounded-2xl p-6 sm:p-7 shadow-xs">
         <div className="mb-6">
-          <h2 className="text-[10px] font-medium text-stone-900 uppercase tracking-wider font-mono mb-1">Change Password</h2>
-          <p className="text-xs text-stone-500">Ensure your account is using a long, random password to stay secure.</p>
+          <h2 className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider font-mono mb-1">Change Password</h2>
+          <p className="text-xs text-slate-500">Ensure your account is using a long, random password to stay secure.</p>
         </div>
 
         {pwMessage && (
-          <div className={`mb-6 p-3 rounded-lg border text-xs ${
+          <div className={`mb-6 p-3.5 rounded-xl border text-xs ${
             pwMessage.type === 'success' 
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
               : 'bg-rose-50 border-rose-200 text-rose-800'
@@ -302,41 +302,41 @@ const AccountSecurityTab: React.FC<{ userEmail?: string }> = ({ userEmail }) => 
 
         <form onSubmit={handlePwSubmit} className="space-y-4 max-w-sm">
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1">Current Password</label>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Current Password</label>
             <input
               type="password"
               required
               value={pwForm.currentPassword}
               onChange={(e) => setPwForm(p => ({ ...p, currentPassword: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1">New Password</label>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">New Password</label>
             <input
               type="password"
               required
               minLength={6}
               value={pwForm.newPassword}
               onChange={(e) => setPwForm(p => ({ ...p, newPassword: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1">Confirm New Password</label>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Confirm New Password</label>
             <input
               type="password"
               required
               value={pwForm.confirmPassword}
               onChange={(e) => setPwForm(p => ({ ...p, confirmPassword: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
             />
           </div>
           <div className="pt-4">
             <button
               type="submit"
               disabled={pwSaving}
-              className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2.5 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 disabled:opacity-50 cursor-pointer shadow-sm shadow-emerald-900/10 transition-all active:scale-95"
             >
               {pwSaving ? 'Updating...' : 'Update Password'}
             </button>
@@ -345,14 +345,14 @@ const AccountSecurityTab: React.FC<{ userEmail?: string }> = ({ userEmail }) => 
       </div>
 
       {/* Change Email Card */}
-      <div className="bg-white border border-stone-200 rounded-xl p-5 sm:p-6 shadow-xs">
+      <div className="bg-white border border-emerald-100/90 rounded-2xl p-6 sm:p-7 shadow-xs">
         <div className="mb-6">
-          <h2 className="text-[10px] font-medium text-stone-900 uppercase tracking-wider font-mono mb-1">Update Email Address</h2>
-          <p className="text-xs text-stone-500">Change the email address used for login and notifications.</p>
+          <h2 className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider font-mono mb-1">Update Email Address</h2>
+          <p className="text-xs text-slate-500">Change the email address used for login and notifications.</p>
         </div>
 
         {emailMessage && (
-          <div className={`mb-6 p-3 rounded-lg border text-xs ${
+          <div className={`mb-6 p-3.5 rounded-xl border text-xs ${
             emailMessage.type === 'success' 
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
               : 'bg-rose-50 border-rose-200 text-rose-800'
@@ -362,36 +362,36 @@ const AccountSecurityTab: React.FC<{ userEmail?: string }> = ({ userEmail }) => 
         )}
 
         <div className="mb-6">
-          <span className="block text-[11px] font-medium text-stone-600 mb-1">Current Email</span>
-          <div className="text-sm text-stone-900">{displayEmail}</div>
+          <span className="block text-[11px] font-semibold text-slate-700 mb-1">Current Email</span>
+          <div className="text-sm font-mono text-emerald-800 font-semibold bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/70 inline-block">{displayEmail}</div>
         </div>
 
         <form onSubmit={handleEmailSubmit} className="space-y-4 max-w-sm">
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1">New Email</label>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">New Email</label>
             <input
               type="email"
               required
               value={emailForm.newEmail}
               onChange={(e) => setEmailForm(p => ({ ...p, newEmail: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-stone-600 mb-1">Current Password</label>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Current Password</label>
             <input
               type="password"
               required
               value={emailForm.currentPassword}
               onChange={(e) => setEmailForm(p => ({ ...p, currentPassword: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white transition-all"
             />
           </div>
           <div className="pt-4">
             <button
               type="submit"
               disabled={emailSaving}
-              className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2.5 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 disabled:opacity-50 cursor-pointer shadow-sm shadow-emerald-900/10 transition-all active:scale-95"
             >
               {emailSaving ? 'Updating...' : 'Update Email'}
             </button>

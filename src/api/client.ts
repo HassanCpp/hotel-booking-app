@@ -22,6 +22,14 @@ api.interceptors.request.use((config) => {
   if (currentAccessToken) {
     config.headers.Authorization = `Bearer ${currentAccessToken}`;
   }
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) {
+      config.headers['x-client-timezone'] = tz;
+    }
+  } catch {
+    // fallback if Intl not supported
+  }
   return config;
 });
 
@@ -29,8 +37,13 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    // Don't retry refresh endpoint itself
-    if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/refresh')) {
+    const isAuthEndpoint =
+      originalRequest?.url?.includes('/auth/login') ||
+      originalRequest?.url?.includes('/auth/refresh') ||
+      originalRequest?.url?.includes('/auth/logout');
+
+    // Only retry refresh for protected API calls on 401, never for login or refresh itself
+    if (error.response?.status === 401 && !originalRequest?._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
         const refreshResponse = await axios.post('/api/v1/auth/refresh', {}, { withCredentials: true });

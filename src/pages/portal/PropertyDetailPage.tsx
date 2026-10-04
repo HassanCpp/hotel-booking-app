@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   Save,
   Check,
+  MapPin,
 } from 'lucide-react';
 import { ImageUploader, formatImageUrl } from '../../components/common/ImageUploader';
 
@@ -128,12 +129,24 @@ export const PropertyDetailPage: React.FC = () => {
   const [rooms, setRooms] = useState<RoomType[]>([]);
   const [policy, setPolicy] = useState<PropertyPolicy | null>(null);
   const [amenitiesCatalog, setAmenitiesCatalog] = useState<Array<{ category: string; items: string[] }>>([]);
-  const [activeTab, setActiveTab] = useState<'rooms' | 'policies' | 'details' | 'media'>('rooms');
+  const [activeTab, setActiveTab] = useState<'rooms' | 'policies' | 'details' | 'media' | 'location'>('rooms');
   const [isLoading, setIsLoading] = useState(true);
 
   // Publish / Error feedback
   const [publishErrors, setPublishErrors] = useState<string[] | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  // Address and Google Maps Location State
+  const [addressForm, setAddressForm] = useState({
+    street: '',
+    city: '',
+    state: '',
+    country: '',
+    postalCode: '',
+    lat: 31.5204,
+    lng: 74.3587,
+  });
+  const [isSavingAddress, setIsSavingAddress] = useState(false);
 
   // Add Room Modal State
   const [isRoomModalOpen, setIsRoomModalOpen] = useState(false);
@@ -262,6 +275,18 @@ export const PropertyDetailPage: React.FC = () => {
           smokingAllowed: propData.policy.smokingPolicy?.allowed || false,
           smokingNotes: propData.policy.smokingPolicy?.notes || '',
           childPolicy: propData.policy.childPolicy || '',
+        });
+      }
+
+      if (propData.property?.address) {
+        setAddressForm({
+          street: propData.property.address.street || '',
+          city: propData.property.address.city || '',
+          state: propData.property.address.state || '',
+          country: propData.property.address.country || '',
+          postalCode: propData.property.address.postalCode || '',
+          lat: propData.property.address.coordinates?.lat || 31.5204,
+          lng: propData.property.address.coordinates?.lng || 74.3587,
         });
       }
     } catch (err) {
@@ -414,6 +439,35 @@ export const PropertyDetailPage: React.FC = () => {
       setTimeout(() => setSuccessBanner(null), 3000);
     } catch (err: any) {
       alert(err.response?.data?.error?.message || 'Failed to save policies');
+    }
+  };
+
+  const handleSaveAddress = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingAddress(true);
+    try {
+      const formattedAddress = `${addressForm.street ? addressForm.street + ', ' : ''}${addressForm.city}, ${addressForm.country}`;
+      const res = await api.patch(`/portal/properties/${propertyId}`, {
+        address: {
+          street: addressForm.street,
+          city: addressForm.city,
+          state: addressForm.state,
+          country: addressForm.country,
+          postalCode: addressForm.postalCode,
+          formattedAddress,
+          coordinates: {
+            lat: Number(addressForm.lat) || 31.5204,
+            lng: Number(addressForm.lng) || 74.3587,
+          },
+        },
+      });
+      setProperty(res.data.data.property);
+      setSuccessBanner('Location & Google Maps coordinates saved successfully!');
+      setTimeout(() => setSuccessBanner(null), 3500);
+    } catch (err: any) {
+      alert(err.response?.data?.error?.message || 'Failed to update property location');
+    } finally {
+      setIsSavingAddress(false);
     }
   };
 
@@ -593,7 +647,7 @@ export const PropertyDetailPage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="py-20 flex justify-center">
-        <div className="w-6 h-6 border-2 border-stone-300 border-t-stone-800 rounded-full animate-spin"></div>
+        <div className="w-6 h-6 border-2 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -601,8 +655,8 @@ export const PropertyDetailPage: React.FC = () => {
   if (!property) {
     return (
       <div className="text-center py-20">
-        <p className="text-xs text-stone-500">Property not found or access denied.</p>
-        <Link to="/portal" className="text-xs text-stone-900 font-medium underline mt-2 inline-block">
+        <p className="text-xs text-slate-500">Property not found or access denied.</p>
+        <Link to="/portal" className="text-xs text-emerald-600 hover:text-emerald-700 font-semibold underline mt-2 inline-block">
           Return to Portal
         </Link>
       </div>
@@ -624,24 +678,24 @@ export const PropertyDetailPage: React.FC = () => {
         <div>
           <Link
             to="/portal"
-            className="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-700 transition-colors mb-2"
+            className="inline-flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-800 font-medium transition-colors mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Properties</span>
           </Link>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-serif text-stone-900 font-normal">{property.name}</h1>
+            <h1 className="text-2xl font-serif text-slate-900 font-normal">{property.name}</h1>
             <span
-              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border ${
+              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${
                 property.status === 'PUBLISHED'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200/60'
-                  : 'bg-amber-50 text-amber-800 border-amber-200/60'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
               }`}
             >
               {property.status}
             </span>
           </div>
-          <span className="text-[11px] text-stone-400 font-mono">
+          <span className="text-[11px] text-emerald-700/80 font-mono font-medium">
             {property.address.city}, {property.address.country} · /{property.slug}
           </span>
         </div>
@@ -652,10 +706,10 @@ export const PropertyDetailPage: React.FC = () => {
             <button
               onClick={handlePublish}
               disabled={!isReadyToPublish}
-              className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 isReadyToPublish
-                  ? 'bg-emerald-800 text-white hover:bg-emerald-900 shadow-xs'
-                  : 'bg-stone-100 text-stone-400 cursor-not-allowed border border-stone-200'
+                  ? 'bg-emerald-700 text-white hover:bg-emerald-800 shadow-sm shadow-emerald-600/25 active:scale-95'
+                  : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
               }`}
             >
               Publish Property
@@ -663,7 +717,7 @@ export const PropertyDetailPage: React.FC = () => {
           ) : (
             <button
               onClick={handleUnpublish}
-              className="px-3.5 py-1.5 border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-stone-50 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 border border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-xl text-xs font-semibold transition-all cursor-pointer"
             >
               Revert to Draft
             </button>
@@ -673,7 +727,7 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Success Notification */}
       {successBanner && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-xs">
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-xs">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successBanner}</span>
         </div>
@@ -681,8 +735,8 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Publication Error Details */}
       {publishErrors && (
-        <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1.5 shadow-xs">
-          <div className="flex items-center gap-2 font-medium">
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1.5 shadow-xs">
+          <div className="flex items-center gap-2 font-semibold">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>Cannot publish property:</span>
           </div>
@@ -696,14 +750,14 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Publication Readiness Flat Strip */}
       {property.status === 'DRAFT' && (
-        <div className="bg-white border border-stone-200 rounded-xl p-4 shadow-xs">
+        <div className="bg-white border border-emerald-100/90 rounded-2xl p-4.5 shadow-xs">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold">
               Publication Readiness Checklist
             </span>
             <span
               className={`text-[10px] font-mono ${
-                isReadyToPublish ? 'text-emerald-700 font-semibold' : 'text-stone-400'
+                isReadyToPublish ? 'text-emerald-700 font-bold' : 'text-slate-400 font-semibold'
               }`}
             >
               {isReadyToPublish ? 'ALL CRITERIA SATISFIED' : 'PENDING REQUIREMENTS'}
@@ -714,34 +768,34 @@ export const PropertyDetailPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isAddressComplete ? 'bg-emerald-600' : 'bg-stone-300'
+                  isAddressComplete ? 'bg-emerald-600' : 'bg-slate-300'
                 }`}
               ></span>
-              <span className={isAddressComplete ? 'text-stone-900 font-medium' : 'text-stone-400'}>
+              <span className={isAddressComplete ? 'text-slate-800 font-semibold' : 'text-slate-400'}>
                 Location Coordinates
               </span>
             </div>
             <div className="flex items-center gap-2">
               <span
-                className={`w-1.5 h-1.5 rounded-full ${hasRooms ? 'bg-emerald-600' : 'bg-stone-300'}`}
+                className={`w-1.5 h-1.5 rounded-full ${hasRooms ? 'bg-emerald-600' : 'bg-slate-300'}`}
               ></span>
-              <span className={hasRooms ? 'text-stone-900 font-medium' : 'text-stone-400'}>
+              <span className={hasRooms ? 'text-slate-800 font-semibold' : 'text-slate-400'}>
                 Room Catalog ({rooms.length})
               </span>
             </div>
             <div className="flex items-center gap-2">
               <span
-                className={`w-1.5 h-1.5 rounded-full ${hasUnits ? 'bg-emerald-600' : 'bg-stone-300'}`}
+                className={`w-1.5 h-1.5 rounded-full ${hasUnits ? 'bg-emerald-600' : 'bg-slate-300'}`}
               ></span>
-              <span className={hasUnits ? 'text-stone-900 font-medium' : 'text-stone-400'}>
+              <span className={hasUnits ? 'text-slate-800 font-semibold' : 'text-slate-400'}>
                 Units Configured ({totalUnitsCount})
               </span>
             </div>
             <div className="flex items-center gap-2">
               <span
-                className={`w-1.5 h-1.5 rounded-full ${hasPolicy ? 'bg-emerald-600' : 'bg-stone-300'}`}
+                className={`w-1.5 h-1.5 rounded-full ${hasPolicy ? 'bg-emerald-600' : 'bg-slate-300'}`}
               ></span>
-              <span className={hasPolicy ? 'text-stone-900 font-medium' : 'text-stone-400'}>
+              <span className={hasPolicy ? 'text-slate-800 font-semibold' : 'text-slate-400'}>
                 Cancellation Policy
               </span>
             </div>
@@ -750,13 +804,13 @@ export const PropertyDetailPage: React.FC = () => {
       )}
 
       {/* Tabs Header */}
-      <div className="flex border-b border-stone-200 text-xs font-medium gap-6">
+      <div className="flex border-b border-emerald-100 text-xs font-medium gap-2 overflow-x-auto pb-px">
         <button
           onClick={() => setActiveTab('rooms')}
-          className={`pb-2.5 border-b-2 transition-colors cursor-pointer ${
+          className={`px-4 py-2.5 border-b-2 transition-all cursor-pointer ${
             activeTab === 'rooms'
-              ? 'border-stone-900 text-stone-900 font-semibold'
-              : 'border-transparent text-stone-400 hover:text-stone-700'
+              ? 'border-emerald-600 text-emerald-700 font-bold bg-emerald-50/60 rounded-t-xl'
+              : 'border-transparent text-slate-500 hover:text-emerald-700 hover:bg-emerald-50/30 rounded-t-xl'
           }`}
         >
           <span>Room Catalog ({rooms.length})</span>
@@ -764,10 +818,10 @@ export const PropertyDetailPage: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('media')}
-          className={`pb-2.5 border-b-2 transition-colors cursor-pointer ${
+          className={`px-4 py-2.5 border-b-2 transition-all cursor-pointer ${
             activeTab === 'media'
-              ? 'border-stone-900 text-stone-900 font-semibold'
-              : 'border-transparent text-stone-400 hover:text-stone-700'
+              ? 'border-emerald-600 text-emerald-700 font-bold bg-emerald-50/60 rounded-t-xl'
+              : 'border-transparent text-slate-500 hover:text-emerald-700 hover:bg-emerald-50/30 rounded-t-xl'
           }`}
         >
           <span>Property Media ({property.gallery?.length || 0})</span>
@@ -775,10 +829,10 @@ export const PropertyDetailPage: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('policies')}
-          className={`pb-2.5 border-b-2 transition-colors cursor-pointer ${
+          className={`px-4 py-2.5 border-b-2 transition-all cursor-pointer ${
             activeTab === 'policies'
-              ? 'border-stone-900 text-stone-900 font-semibold'
-              : 'border-transparent text-stone-400 hover:text-stone-700'
+              ? 'border-emerald-600 text-emerald-700 font-bold bg-emerald-50/60 rounded-t-xl'
+              : 'border-transparent text-slate-500 hover:text-emerald-700 hover:bg-emerald-50/30 rounded-t-xl'
           }`}
         >
           <span>Structured Policies</span>
@@ -786,13 +840,25 @@ export const PropertyDetailPage: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('details')}
-          className={`pb-2.5 border-b-2 transition-colors cursor-pointer ${
+          className={`px-4 py-2.5 border-b-2 transition-all cursor-pointer ${
             activeTab === 'details'
-              ? 'border-stone-900 text-stone-900 font-semibold'
-              : 'border-transparent text-stone-400 hover:text-stone-700'
+              ? 'border-emerald-600 text-emerald-700 font-bold bg-emerald-50/60 rounded-t-xl'
+              : 'border-transparent text-slate-500 hover:text-emerald-700 hover:bg-emerald-50/30 rounded-t-xl'
           }`}
         >
           <span>Amenities Taxonomy</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('location')}
+          className={`px-4 py-2.5 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'location'
+              ? 'border-emerald-600 text-emerald-700 font-bold bg-emerald-50/60 rounded-t-xl'
+              : 'border-transparent text-slate-500 hover:text-emerald-700 hover:bg-emerald-50/30 rounded-t-xl'
+          }`}
+        >
+          <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+          <span>Location & Google Maps</span>
         </button>
       </div>
 
@@ -801,29 +867,29 @@ export const PropertyDetailPage: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-medium text-stone-900">Sellable Room Inventory</h2>
-              <p className="text-xs text-stone-500">
+              <h2 className="text-sm font-semibold text-slate-900">Sellable Room Inventory</h2>
+              <p className="text-xs text-slate-500">
                 Luxury classifications, space dimensions, view types, bedding, and meal plans.
               </p>
             </div>
             <button
               onClick={() => setIsRoomModalOpen(true)}
-              className="px-3.5 py-1.5 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm shadow-emerald-500/25 active:scale-95"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>Add Room Type</span>
             </button>
           </div>
 
           {rooms.length === 0 ? (
-            <div className="bg-white border border-stone-200 rounded-xl p-10 text-center">
-              <h3 className="text-xs font-medium text-stone-800">No Room Types Configured</h3>
-              <p className="text-xs text-stone-400 mt-1 max-w-sm mx-auto">
+            <div className="bg-white border border-emerald-100/90 rounded-2xl p-10 text-center shadow-xs">
+              <h3 className="text-xs font-semibold text-slate-800">No Room Types Configured</h3>
+              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
                 Add at least one sellable room type to enable bookings and publication.
               </p>
               <button
                 onClick={() => setIsRoomModalOpen(true)}
-                className="mt-3 px-3.5 py-1.5 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 cursor-pointer"
+                className="mt-3 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 cursor-pointer shadow-sm shadow-emerald-500/25 transition-all"
               >
                 Create Room Type
               </button>
@@ -836,7 +902,7 @@ export const PropertyDetailPage: React.FC = () => {
                 return (
                   <div
                     key={room._id}
-                    className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs hover:border-stone-400 transition-colors flex flex-col justify-between"
+                    className="bg-white border border-emerald-100/90 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between"
                   >
                     <div>
                       {/* Interactive Room Photo Header */}
@@ -845,7 +911,7 @@ export const PropertyDetailPage: React.FC = () => {
                           setSelectedRoomForInspection(room);
                           setInspectionImageIndex(0);
                         }}
-                        className="relative aspect-16/9 w-full bg-stone-100 border-b border-stone-100 overflow-hidden cursor-pointer group"
+                        className="relative aspect-16/9 w-full bg-emerald-50/30 border-b border-emerald-100 overflow-hidden cursor-pointer group"
                       >
                         {coverPhoto ? (
                           <>
@@ -854,33 +920,33 @@ export const PropertyDetailPage: React.FC = () => {
                               alt={room.name}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
-                            <div className="absolute inset-0 bg-stone-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium backdrop-blur-2xs">
+                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-semibold backdrop-blur-2xs">
                               <Eye className="w-4 h-4" />
                               <span>View Gallery ({room.images?.length || 0})</span>
                             </div>
                           </>
                         ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-stone-400 bg-stone-50 group-hover:bg-stone-100 transition-colors">
-                            <ImageIcon className="w-6 h-6 mb-1 text-stone-300" />
-                            <span className="text-[11px]">Click to view details & add photos</span>
+                          <div className="w-full h-full flex flex-col items-center justify-center text-emerald-400 bg-emerald-50/20 group-hover:bg-emerald-50/40 transition-colors">
+                            <ImageIcon className="w-6 h-6 mb-1 text-emerald-300" />
+                            <span className="text-[11px] font-medium">Click to view details & add photos</span>
                           </div>
                         )}
 
                         <div className="absolute top-2 left-2 flex gap-1.5 pointer-events-none">
                           {room.category && (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-stone-900/80 text-white backdrop-blur-xs">
+                            <span className="px-2 py-0.5 rounded-md text-[9px] font-mono tracking-wider uppercase bg-emerald-900/80 text-white backdrop-blur-xs font-semibold">
                               {room.category}
                             </span>
                           )}
                           {room.mealPlan && room.mealPlan !== 'ROOM_ONLY' && (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-medium bg-emerald-800/90 text-white">
+                            <span className="px-2 py-0.5 rounded-md text-[9px] font-semibold bg-emerald-700/90 text-white">
                               {MEAL_LABELS[room.mealPlan]}
                             </span>
                           )}
                         </div>
                         {room.images && room.images.length > 1 && (
-                          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded text-[9px] font-mono bg-stone-900/80 text-white backdrop-blur-xs flex items-center gap-1">
-                            <ImageIcon className="w-3 h-3" />
+                          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[9px] font-mono bg-slate-900/80 text-white backdrop-blur-xs flex items-center gap-1 font-semibold">
+                            <ImageIcon className="w-3 h-3 text-emerald-300" />
                             +{room.images.length - 1} photos
                           </span>
                         )}
@@ -890,43 +956,43 @@ export const PropertyDetailPage: React.FC = () => {
                         <div className="flex items-start justify-between gap-3 mb-2">
                           <div>
                             <div className="flex items-center gap-2">
-                              <h3 className="text-sm font-medium text-stone-900">{room.name}</h3>
-                              <span className="px-1.5 py-0.5 rounded font-mono text-[10px] bg-stone-100 text-stone-600 uppercase">
+                              <h3 className="text-sm font-semibold text-slate-900">{room.name}</h3>
+                              <span className="px-2 py-0.5 rounded font-mono text-[10px] bg-emerald-50 text-emerald-700 uppercase font-semibold border border-emerald-200/60">
                                 {room.code}
                               </span>
                             </div>
-                            <p className="text-xs text-stone-500 mt-0.5 line-clamp-2">{room.description}</p>
+                            <p className="text-xs text-slate-500 mt-1 line-clamp-2">{room.description}</p>
                           </div>
 
                           <div className="text-right shrink-0">
-                            <span className="text-base font-serif font-normal text-stone-900">
+                            <span className="text-base font-serif font-normal text-emerald-950">
                               {room.basePricePerNight.toLocaleString()} PKR
                             </span>
-                            <span className="text-[10px] text-stone-400 block">/ night</span>
+                            <span className="text-[10px] text-slate-400 block font-medium">/ night</span>
                           </div>
                         </div>
 
                         {/* Luxury Attribute Badges */}
                         <div className="flex flex-wrap gap-1.5 my-3">
                           {room.viewType && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-stone-50 text-stone-700 border border-stone-200">
-                              <Eye className="w-3 h-3 text-stone-400" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] bg-emerald-50/50 text-emerald-800 border border-emerald-200/60 font-medium">
+                              <Eye className="w-3 h-3 text-emerald-500" />
                               <span>{VIEW_LABELS[room.viewType] || room.viewType}</span>
                             </span>
                           )}
                           {room.outdoorSpace && room.outdoorSpace !== 'NONE' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-stone-50 text-stone-700 border border-stone-200">
-                              <Sparkles className="w-3 h-3 text-stone-400" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] bg-emerald-50/50 text-emerald-800 border border-emerald-200/60 font-medium">
+                              <Sparkles className="w-3 h-3 text-emerald-500" />
                               <span>{OUTDOOR_LABELS[room.outdoorSpace]}</span>
                             </span>
                           )}
                           {room.roomSizeSqm && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] bg-stone-50 text-stone-700 border border-stone-200 font-mono">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-emerald-50/50 text-emerald-800 border border-emerald-200/60 font-mono font-medium">
                               {room.roomSizeSqm} m² {room.roomSizeSqft ? `/ ${room.roomSizeSqft} ft²` : ''}
                             </span>
                           )}
                           {room.mealPlan && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
                               <Coffee className="w-3 h-3" />
                               <span>{MEAL_LABELS[room.mealPlan]}</span>
                             </span>
@@ -934,28 +1000,28 @@ export const PropertyDetailPage: React.FC = () => {
                         </div>
 
                         {/* Specs Grid */}
-                        <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-stone-100 text-xs my-3">
+                        <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-emerald-50 text-xs my-3">
                           <div>
-                            <span className="text-[10px] font-mono uppercase text-stone-400 block">Occupancy</span>
-                            <span className="text-stone-800 font-medium">
+                            <span className="text-[10px] font-mono uppercase text-emerald-700 font-bold block">Occupancy</span>
+                            <span className="text-slate-800 font-medium">
                               {room.maxOccupancy.adults} Adults, {room.maxOccupancy.children} Children
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-mono uppercase text-stone-400 block">Bed Setup</span>
-                            <span className="text-stone-800 font-medium">{room.bedConfig}</span>
+                            <span className="text-[10px] font-mono uppercase text-emerald-700 font-bold block">Bed Setup</span>
+                            <span className="text-slate-800 font-medium">{room.bedConfig}</span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-mono uppercase text-stone-400 block">Inventory</span>
-                            <span className="text-stone-800 font-medium">{room.totalUnits} Sellable Rooms</span>
+                            <span className="text-[10px] font-mono uppercase text-emerald-700 font-bold block">Inventory</span>
+                            <span className="text-slate-800 font-medium">{room.totalUnits} Sellable Rooms</span>
                           </div>
                         </div>
 
                         {/* Bathroom & Bedding Highlights */}
-                        <div className="text-[11px] text-stone-500 space-y-1">
+                        <div className="text-[11px] text-slate-500 space-y-1">
                           {room.bathroom && (
                             <div>
-                              <span className="text-stone-400 font-mono text-[10px] uppercase mr-1.5">Bath:</span>
+                              <span className="text-emerald-700 font-mono text-[10px] uppercase font-bold mr-1.5">Bath:</span>
                               <span>
                                 {room.bathroom.bathroomCount} Bath{room.bathroom.bathroomCount === 1 ? '' : 's'}
                                 {room.bathroom.hasTub && ' · Soaking Tub'}
@@ -966,7 +1032,7 @@ export const PropertyDetailPage: React.FC = () => {
                           )}
                           {room.bedding && (
                             <div>
-                              <span className="text-stone-400 font-mono text-[10px] uppercase mr-1.5">Extra Beds:</span>
+                              <span className="text-emerald-700 font-mono text-[10px] uppercase font-bold mr-1.5">Extra Beds:</span>
                               <span>
                                 {room.bedding.allowsRollaway
                                   ? `Rollaway available (+${room.bedding.rollawayFee?.toLocaleString()} PKR)`
@@ -979,17 +1045,17 @@ export const PropertyDetailPage: React.FC = () => {
 
                         {/* Amenities Chips */}
                         {room.amenities && room.amenities.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-3 pt-3 border-t border-stone-100">
+                          <div className="flex flex-wrap gap-1 mt-3 pt-3 border-t border-emerald-50">
                             {room.amenities.slice(0, 4).map((am, i) => (
                               <span
                                 key={i}
-                                className="px-2 py-0.5 rounded text-[10px] bg-stone-50 text-stone-600 border border-stone-200/70"
+                                className="px-2 py-0.5 rounded text-[10px] bg-emerald-50/40 text-emerald-800 border border-emerald-100 font-medium"
                               >
                                 {am}
                               </span>
                             ))}
                             {room.amenities.length > 4 && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] text-stone-400">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] text-emerald-500 font-medium">
                                 +{room.amenities.length - 4} more
                               </span>
                             )}
@@ -999,25 +1065,25 @@ export const PropertyDetailPage: React.FC = () => {
                     </div>
 
                     {/* Room Action Bar */}
-                    <div className="flex items-center justify-between px-5 py-3 bg-stone-50/70 border-t border-stone-100">
+                    <div className="flex items-center justify-between px-5 py-3 bg-emerald-50/30 border-t border-emerald-100">
                       <button
                         type="button"
                         onClick={() => {
                           setSelectedRoomForInspection(room);
                           setInspectionImageIndex(0);
                         }}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 hover:text-stone-900 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900 transition-colors cursor-pointer"
                       >
-                        <Eye className="w-3.5 h-3.5 text-stone-500" />
+                        <Eye className="w-3.5 h-3.5 text-emerald-600" />
                         <span>View Gallery & Specs ({room.images?.length || 0})</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => openEditRoomModal(room)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-stone-200 hover:border-stone-400 text-stone-700 hover:text-stone-900 rounded-md text-xs font-medium transition-colors cursor-pointer shadow-xs"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-200 hover:border-emerald-300 text-emerald-700 hover:bg-emerald-50 rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-2xs"
                       >
-                        <Edit3 className="w-3 h-3 text-stone-500" />
+                        <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Edit Room</span>
                       </button>
                     </div>
@@ -1031,18 +1097,18 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Tab 2: Property Media Gallery */}
       {activeTab === 'media' && (
-        <div className="bg-white border border-stone-200 rounded-xl p-6 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
+        <div className="bg-white border border-emerald-100/90 rounded-2xl p-6 shadow-xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-emerald-100">
             <div>
-              <h2 className="text-sm font-medium text-stone-900">Property Media Gallery</h2>
-              <p className="text-xs text-stone-500">
+              <h2 className="text-sm font-semibold text-slate-900">Property Media Gallery</h2>
+              <p className="text-xs text-slate-500">
                 High-resolution imagery of property exterior, lobby, facilities, and surroundings.
               </p>
             </div>
             <div className="flex items-center gap-3">
               {isSavingGallery && (
-                <span className="text-xs text-stone-500 flex items-center gap-1.5">
-                  <div className="w-3 h-3 border-2 border-stone-300 border-t-stone-800 rounded-full animate-spin"></div>
+                <span className="text-xs text-emerald-600 flex items-center gap-1.5 font-medium">
+                  <div className="w-3 h-3 border-2 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div>
                   <span>Saving changes...</span>
                 </span>
               )}
@@ -1050,7 +1116,7 @@ export const PropertyDetailPage: React.FC = () => {
                 type="button"
                 onClick={() => handleSaveGallery()}
                 disabled={isSavingGallery}
-                className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                className="px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 shadow-sm shadow-emerald-500/25 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Save Media Changes</span>
@@ -1061,36 +1127,36 @@ export const PropertyDetailPage: React.FC = () => {
           {/* Active Cover Preview Banner */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                 Primary Cover Preview
               </span>
-              <span className="text-[11px] text-stone-400">
+              <span className="text-[11px] text-slate-400 font-medium">
                 {mediaGallery.length} / 16 photos stored
               </span>
             </div>
             {mediaGallery.length > 0 ? (
-              <div className="relative aspect-21/9 sm:aspect-3/1 w-full rounded-xl overflow-hidden border border-stone-200 bg-stone-900 shadow-xs">
+              <div className="relative aspect-21/9 sm:aspect-3/1 w-full rounded-2xl overflow-hidden border border-emerald-200 bg-slate-950 shadow-sm">
                 <img
                   src={formatImageUrl(mediaGallery[0])}
                   alt={property.name}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent flex flex-col justify-end p-5 text-white">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-stone-900/80 text-white backdrop-blur-xs w-max mb-1.5 border border-white/10">
-                    <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/85 via-slate-950/30 to-transparent flex flex-col justify-end p-5 text-white">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[9px] font-mono tracking-wider uppercase bg-emerald-900/80 text-white backdrop-blur-xs w-max mb-1.5 border border-emerald-400/30 font-semibold">
+                    <Star className="w-3 h-3 text-amber-300 fill-amber-300" />
                     Primary Cover Photo
                   </span>
                   <h3 className="text-base sm:text-lg font-serif font-normal">{property.name}</h3>
-                  <p className="text-[11px] text-stone-300">
+                  <p className="text-[11px] text-emerald-100">
                     This photo represents your property across marketplace search cards and booking listings.
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="p-8 border border-dashed border-stone-200 rounded-xl bg-stone-50/50 text-center space-y-1.5">
-                <ImageIcon className="w-7 h-7 text-stone-400 mx-auto" />
-                <p className="text-xs text-stone-700 font-medium">No Cover Photo Uploaded</p>
-                <p className="text-[11px] text-stone-400">
+              <div className="p-8 border border-dashed border-emerald-200 rounded-2xl bg-emerald-50/20 text-center space-y-1.5">
+                <ImageIcon className="w-7 h-7 text-emerald-300 mx-auto" />
+                <p className="text-xs text-slate-800 font-semibold">No Cover Photo Uploaded</p>
+                <p className="text-[11px] text-slate-400">
                   Upload photos below. The first photo will automatically serve as your property cover.
                 </p>
               </div>
@@ -1098,7 +1164,7 @@ export const PropertyDetailPage: React.FC = () => {
           </div>
 
           {/* Interactive Image Uploader */}
-          <div className="pt-2 border-t border-stone-100">
+          <div className="pt-2 border-t border-emerald-100">
             <ImageUploader
               label="Property Media Photos"
               helperText="Upload photos or enter direct URLs. Hover over any photo to set it as Primary Cover or remove it."
@@ -1116,86 +1182,86 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Tab 3: Policies */}
       {activeTab === 'policies' && (
-        <form onSubmit={handleSavePolicies} className="bg-white border border-stone-200 rounded-xl p-6 shadow-xs space-y-6">
+        <form onSubmit={handleSavePolicies} className="bg-white border border-emerald-100/90 rounded-2xl p-6 shadow-xs space-y-6">
           <div>
-            <h2 className="text-sm font-medium text-stone-900">Operating Policies</h2>
-            <p className="text-xs text-stone-500">
+            <h2 className="text-sm font-semibold text-slate-900">Operating Policies</h2>
+            <p className="text-xs text-slate-500">
               Mandatory terms presented to guests prior to booking confirmation.
             </p>
           </div>
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">Cancellation Terms *</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Cancellation Terms *</label>
               <textarea
                 rows={3}
                 required
                 value={policyForm.cancellationPolicy}
                 onChange={(e) => setPolicyForm({ ...policyForm, cancellationPolicy: e.target.value })}
                 placeholder="e.g. Free cancellation up to 48 hours before check-in. Non-refundable thereafter."
-                className="w-full p-2.5 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                className="w-full p-3 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1">Cancellation Deadline (Hours)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Cancellation Deadline (Hours)</label>
                 <input
                   type="number"
                   min={0}
                   value={policyForm.cancellationDeadlineHours}
                   onChange={(e) => setPolicyForm({ ...policyForm, cancellationDeadlineHours: Number(e.target.value) })}
-                  className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                  className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1">Children & Family Policy</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Children & Family Policy</label>
                 <input
                   type="text"
                   value={policyForm.childPolicy}
                   onChange={(e) => setPolicyForm({ ...policyForm, childPolicy: e.target.value })}
                   placeholder="e.g. Children under 6 stay free when using existing beds."
-                  className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                  className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                 />
               </div>
             </div>
 
             {/* Pet Policy */}
-            <div className="p-4 rounded-lg border border-stone-200 bg-stone-50/40 space-y-3">
+            <div className="p-4 rounded-xl border border-emerald-100 bg-emerald-50/20 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-medium text-stone-900 block">Pet Policy</span>
-                  <span className="text-[11px] text-stone-400">Are pets allowed at this property?</span>
+                  <span className="text-xs font-semibold text-slate-900 block">Pet Policy</span>
+                  <span className="text-[11px] text-slate-500">Are pets allowed at this property?</span>
                 </div>
                 <input
                   type="checkbox"
                   checked={policyForm.petAllowed}
                   onChange={(e) => setPolicyForm({ ...policyForm, petAllowed: e.target.checked })}
-                  className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900 cursor-pointer"
+                  className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
                 />
               </div>
 
               {policyForm.petAllowed && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-stone-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-emerald-100">
                   <div>
-                    <label className="block text-[10px] font-medium text-stone-600 mb-1">Pet Fee (PKR / Night)</label>
+                    <label className="block text-[10px] font-semibold text-emerald-800 mb-1">Pet Fee (PKR / Night)</label>
                     <input
                       type="number"
                       min={0}
                       value={policyForm.petFee}
                       onChange={(e) => setPolicyForm({ ...policyForm, petFee: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2 rounded-lg border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-medium text-stone-600 mb-1">Pet Restrictions & Notes</label>
+                    <label className="block text-[10px] font-semibold text-emerald-800 mb-1">Pet Restrictions & Notes</label>
                     <input
                       type="text"
                       value={policyForm.petNotes}
                       onChange={(e) => setPolicyForm({ ...policyForm, petNotes: e.target.value })}
                       placeholder="e.g. Max 15kg, dogs only"
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2 rounded-lg border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                 </div>
@@ -1203,24 +1269,24 @@ export const PropertyDetailPage: React.FC = () => {
             </div>
 
             {/* Smoking Policy */}
-            <div className="p-4 rounded-lg border border-stone-200 bg-stone-50/40 flex items-center justify-between">
+            <div className="p-4 rounded-xl border border-emerald-100 bg-emerald-50/20 flex items-center justify-between">
               <div>
-                <span className="text-xs font-medium text-stone-900 block">Smoking Policy</span>
-                <span className="text-[11px] text-stone-400">Is smoking permitted indoors?</span>
+                <span className="text-xs font-semibold text-slate-900 block">Smoking Policy</span>
+                <span className="text-[11px] text-slate-500">Is smoking permitted indoors?</span>
               </div>
               <input
                 type="checkbox"
                 checked={policyForm.smokingAllowed}
                 onChange={(e) => setPolicyForm({ ...policyForm, smokingAllowed: e.target.checked })}
-                className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900 cursor-pointer"
+                className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
               />
             </div>
           </div>
 
-          <div className="pt-4 border-t border-stone-200 flex justify-end">
+          <div className="pt-4 border-t border-emerald-100 flex justify-end">
             <button
               type="submit"
-              className="px-4 py-1.5 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors cursor-pointer"
+              className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer"
             >
               Save Policies
             </button>
@@ -1230,29 +1296,29 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Tab 4: Property Amenities & Details */}
       {activeTab === 'details' && (
-        <div className="bg-white border border-stone-200 rounded-xl p-6 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
+        <div className="bg-white border border-emerald-100/90 rounded-2xl p-6 shadow-xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-emerald-100">
             <div>
-              <h2 className="text-sm font-medium text-stone-900">Amenities & Bespoke Features</h2>
-              <p className="text-xs text-stone-500">
+              <h2 className="text-sm font-semibold text-slate-900">Amenities & Bespoke Features</h2>
+              <p className="text-xs text-slate-500">
                 Select from standard hospitality taxonomies or add unique custom amenities.
               </p>
             </div>
             <div className="text-right">
-              <span className="text-[11px] font-mono text-stone-500">
+              <span className="text-[11px] font-mono text-emerald-700 font-bold">
                 {property.amenities?.length || 0} active amenities
               </span>
             </div>
           </div>
 
           {/* Section A: Currently Active Amenities Panel */}
-          <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/70 space-y-2.5">
+          <div className="p-4.5 rounded-2xl border border-emerald-100 bg-emerald-50/40 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold flex items-center gap-1.5">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold flex items-center gap-1.5">
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Currently Active Amenities ({property.amenities?.length || 0})</span>
               </span>
-              <span className="text-[10px] text-stone-400">
+              <span className="text-[10px] text-slate-400 font-medium">
                 Click × on any chip to remove
               </span>
             </div>
@@ -1262,15 +1328,15 @@ export const PropertyDetailPage: React.FC = () => {
                 {property.amenities.map((amenity) => (
                   <span
                     key={amenity}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-sm shadow-emerald-500/20"
                   >
-                    <Check className="w-3 h-3 text-emerald-400" />
+                    <Check className="w-3 h-3 text-emerald-200" />
                     <span>{amenity}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveAmenity(amenity)}
                       title={`Remove ${amenity}`}
-                      className="ml-1 p-0.5 rounded-full hover:bg-stone-700 text-stone-300 hover:text-white transition-colors cursor-pointer"
+                      className="ml-1 p-0.5 rounded-full hover:bg-emerald-700 text-emerald-200 hover:text-white transition-colors cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1278,19 +1344,19 @@ export const PropertyDetailPage: React.FC = () => {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-stone-400 italic py-2">
+              <p className="text-xs text-slate-400 italic py-2">
                 No amenities currently selected for this property. Select from the categories below or add your custom amenities.
               </p>
             )}
           </div>
 
           {/* Section B: Add Custom Amenity Form */}
-          <form onSubmit={handleAddCustomAmenity} className="p-4 rounded-xl border border-stone-200 bg-white space-y-3 shadow-xs">
+          <form onSubmit={handleAddCustomAmenity} className="p-4.5 rounded-2xl border border-emerald-100 bg-white space-y-3 shadow-xs">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-stone-700" />
-              <span className="text-xs font-medium text-stone-900">Add Bespoke or Custom Amenity</span>
+              <Sparkles className="w-4 h-4 text-emerald-600" />
+              <span className="text-xs font-semibold text-slate-900">Add Bespoke or Custom Amenity</span>
             </div>
-            <p className="text-[11px] text-stone-500">
+            <p className="text-[11px] text-slate-500">
               Provide unique property offerings not listed in the standard catalog (e.g. Private Helipad, Butler Service, Heated Plunge Pool, In-room Observatory).
             </p>
             <div className="flex gap-2">
@@ -1302,19 +1368,19 @@ export const PropertyDetailPage: React.FC = () => {
                   setCustomAmenityError(null);
                 }}
                 placeholder="e.g. Private Helipad, Dedicated Butler Service, Rooftop Observatory..."
-                className="flex-1 px-3 py-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                className="flex-1 px-3.5 py-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
               />
               <button
                 type="submit"
                 disabled={!customAmenityInput.trim()}
-                className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shrink-0"
+                className="px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 shadow-sm shadow-emerald-500/25 active:scale-95 transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Custom Amenity</span>
               </button>
             </div>
             {customAmenityError && (
-              <p className="text-[11px] text-rose-600 flex items-center gap-1">
+              <p className="text-[11px] text-rose-600 flex items-center gap-1 font-medium">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{customAmenityError}</span>
               </p>
@@ -1324,17 +1390,17 @@ export const PropertyDetailPage: React.FC = () => {
           {/* Section C: Catalog Categories */}
           <div className="space-y-6 pt-2">
             <div>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                 Standard Catalog Taxonomy
               </span>
-              <p className="text-xs text-stone-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Click any tag to toggle it on or off for this property.
               </p>
             </div>
 
             {amenitiesCatalog.map((catGroup) => (
               <div key={catGroup.category} className="space-y-2.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold block">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   {catGroup.category}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -1357,13 +1423,13 @@ export const PropertyDetailPage: React.FC = () => {
                             console.error('Failed to toggle amenity', e);
                           }
                         }}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
-                            : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400 hover:bg-stone-50'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-500/20'
+                            : 'bg-white text-slate-700 border-emerald-200/80 hover:border-emerald-400 hover:bg-emerald-50/40'
                         }`}
                       >
-                        {isSelected && <Check className="w-3 h-3 text-emerald-400" />}
+                        {isSelected && <Check className="w-3 h-3 text-emerald-200" />}
                         <span>{amenity}</span>
                       </button>
                     );
@@ -1375,28 +1441,204 @@ export const PropertyDetailPage: React.FC = () => {
         </div>
       )}
 
+      {/* Tab 5: Location & Google Maps */}
+      {activeTab === 'location' && (
+        <div className="bg-white border border-emerald-100/90 rounded-2xl p-6 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-emerald-100">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
+                Geographic Location & Map Pin
+              </span>
+              <h2 className="text-sm font-semibold text-slate-900 mt-0.5">Google Maps Location & Coordinates</h2>
+              <p className="text-xs text-slate-500">
+                Accurate address and GPS coordinates ensure guests see the exact hotel pin and get directions on the marketplace.
+              </p>
+            </div>
+
+              {/* City Presets */}
+              <div className="hidden sm:flex items-center gap-1.5">
+                <span className="text-[10px] font-mono text-slate-400 uppercase">Presets:</span>
+                {[
+                  { name: 'Lahore (Gulberg)', lat: 31.5204, lng: 74.3587, city: 'Lahore', country: 'Pakistan' },
+                  { name: 'Islamabad (F-7)', lat: 33.7294, lng: 73.0551, city: 'Islamabad', country: 'Pakistan' },
+                  { name: 'Karachi (Clifton)', lat: 24.8138, lng: 67.0299, city: 'Karachi', country: 'Pakistan' },
+                  { name: 'Dubai (Downtown)', lat: 25.1972, lng: 55.2744, city: 'Dubai', country: 'UAE' },
+                ].map((preset) => (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() =>
+                      setAddressForm((prev) => ({
+                        ...prev,
+                        city: preset.city,
+                        country: preset.country,
+                        lat: preset.lat,
+                        lng: preset.lng,
+                      }))
+                    }
+                    className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors cursor-pointer border border-slate-200"
+                  >
+                    {preset.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveAddress} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Street Address
+                  </label>
+                  <input
+                    type="text"
+                    value={addressForm.street}
+                    onChange={(e) => setAddressForm({ ...addressForm, street: e.target.value })}
+                    placeholder="e.g. 102-C, MM Alam Road, Gulberg III"
+                    className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    City *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={addressForm.city}
+                    onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                    placeholder="e.g. Lahore"
+                    className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">State / Province</label>
+                  <input
+                    type="text"
+                    value={addressForm.state}
+                    onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
+                    placeholder="e.g. Punjab"
+                    className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Country *</label>
+                  <input
+                    type="text"
+                    required
+                    value={addressForm.country}
+                    onChange={(e) => setAddressForm({ ...addressForm, country: e.target.value })}
+                    placeholder="e.g. Pakistan"
+                    className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Postal / Zip Code</label>
+                  <input
+                    type="text"
+                    value={addressForm.postalCode}
+                    onChange={(e) => setAddressForm({ ...addressForm, postalCode: e.target.value })}
+                    placeholder="e.g. 54000"
+                    className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 bg-white font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Exact Lat / Lng Coordinates */}
+              <div className="p-4 rounded-xl border border-emerald-100 bg-emerald-50/20 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-emerald-700" />
+                    <span className="text-xs font-semibold text-slate-900">Exact GPS Coordinates</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-emerald-800">
+                    Marker: {Number(addressForm.lat).toFixed(4)}, {Number(addressForm.lng).toFixed(4)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Latitude (-90 to +90) *
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      value={addressForm.lat}
+                      onChange={(e) => setAddressForm({ ...addressForm, lat: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 bg-white font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Longitude (-180 to +180) *
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      value={addressForm.lng}
+                      onChange={(e) => setAddressForm({ ...addressForm, lng: Number(e.target.value) })}
+                      className="w-full p-2 rounded-lg border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 bg-white font-mono"
+                    />
+                  </div>
+                </div>
+
+                {/* Live Google Maps Iframe Preview */}
+                <div className="rounded-xl overflow-hidden border border-emerald-200/80 shadow-xs mt-3">
+                  <iframe
+                    title="Google Maps Pin Preview"
+                    src={`https://maps.google.com/maps?q=${addressForm.lat},${addressForm.lng}&z=15&output=embed`}
+                    className="w-full h-52 border-0"
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSavingAddress}
+                  className="px-5 py-2.5 bg-emerald-800 text-white rounded-xl text-xs font-semibold hover:bg-emerald-900 shadow-sm shadow-emerald-900/25 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isSavingAddress ? 'Saving Location...' : 'Save Location & Pin'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
       {/* Room Gallery & Inspector Lightbox Modal */}
       {selectedRoomForInspection && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/70 backdrop-blur-xs">
-          <div className="bg-white border border-stone-200 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+          <div className="bg-white border border-emerald-100 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col">
             {/* Modal Header */}
-            <div className="flex items-center justify-between p-5 border-b border-stone-200">
+            <div className="flex items-center justify-between p-5 border-b border-emerald-100">
               <div className="flex items-center gap-2.5">
-                <h3 className="text-lg font-serif text-stone-900 font-normal">
+                <h3 className="text-lg font-serif text-slate-900 font-normal">
                   {selectedRoomForInspection.name}
                 </h3>
-                <span className="px-2 py-0.5 rounded font-mono text-[10px] bg-stone-100 text-stone-700 uppercase">
+                <span className="px-2 py-0.5 rounded font-mono text-[10px] bg-emerald-50 text-emerald-700 uppercase font-semibold border border-emerald-200/60">
                   {selectedRoomForInspection.code}
                 </span>
                 {selectedRoomForInspection.category && (
-                  <span className="px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-stone-900 text-white">
+                  <span className="px-2 py-0.5 rounded text-[9px] font-mono tracking-wider uppercase bg-emerald-900 text-white font-semibold">
                     {selectedRoomForInspection.category}
                   </span>
                 )}
               </div>
               <button
                 onClick={() => setSelectedRoomForInspection(null)}
-                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-emerald-50 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1407,7 +1649,7 @@ export const PropertyDetailPage: React.FC = () => {
               {/* Photo Gallery Viewer */}
               {selectedRoomForInspection.images && selectedRoomForInspection.images.length > 0 ? (
                 <div className="space-y-3">
-                  <div className="relative aspect-16/9 sm:aspect-21/9 w-full rounded-xl overflow-hidden bg-stone-900 flex items-center justify-center">
+                  <div className="relative aspect-16/9 sm:aspect-21/9 w-full rounded-2xl overflow-hidden bg-slate-950 flex items-center justify-center">
                     <img
                       src={formatImageUrl(selectedRoomForInspection.images[inspectionImageIndex])}
                       alt={`${selectedRoomForInspection.name} photo ${inspectionImageIndex + 1}`}
@@ -1424,7 +1666,7 @@ export const PropertyDetailPage: React.FC = () => {
                               prev === 0 ? selectedRoomForInspection.images.length - 1 : prev - 1
                             )
                           }
-                          className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-stone-900/70 hover:bg-stone-900 text-white backdrop-blur-xs transition-colors cursor-pointer"
+                          className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-900/70 hover:bg-emerald-900 text-white backdrop-blur-xs transition-colors cursor-pointer"
                         >
                           <ChevronLeft className="w-5 h-5" />
                         </button>
@@ -1435,7 +1677,7 @@ export const PropertyDetailPage: React.FC = () => {
                               prev === selectedRoomForInspection.images.length - 1 ? 0 : prev + 1
                             )
                           }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-stone-900/70 hover:bg-stone-900 text-white backdrop-blur-xs transition-colors cursor-pointer"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-900/70 hover:bg-emerald-900 text-white backdrop-blur-xs transition-colors cursor-pointer"
                         >
                           <ChevronRight className="w-5 h-5" />
                         </button>
@@ -1443,7 +1685,7 @@ export const PropertyDetailPage: React.FC = () => {
                     )}
 
                     {/* Image Counter */}
-                    <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-md text-xs font-mono bg-stone-900/80 text-white backdrop-blur-xs">
+                    <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-md text-xs font-mono bg-slate-900/80 text-emerald-200 backdrop-blur-xs font-semibold">
                       {inspectionImageIndex + 1} / {selectedRoomForInspection.images.length}
                     </div>
                   </div>
@@ -1458,7 +1700,7 @@ export const PropertyDetailPage: React.FC = () => {
                           onClick={() => setInspectionImageIndex(idx)}
                           className={`relative w-20 h-14 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
                             idx === inspectionImageIndex
-                              ? 'border-stone-900 ring-2 ring-stone-900/20'
+                              ? 'border-emerald-600 ring-2 ring-emerald-500/30'
                               : 'border-transparent opacity-60 hover:opacity-100'
                           }`}
                         >
@@ -1473,9 +1715,9 @@ export const PropertyDetailPage: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="p-8 border border-dashed border-stone-200 rounded-xl bg-stone-50/50 text-center space-y-2">
-                  <ImageIcon className="w-8 h-8 text-stone-400 mx-auto" />
-                  <p className="text-xs font-medium text-stone-700">No photos uploaded for this room type</p>
+                <div className="p-8 border border-dashed border-emerald-200 rounded-2xl bg-emerald-50/20 text-center space-y-2">
+                  <ImageIcon className="w-8 h-8 text-emerald-300 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-800">No photos uploaded for this room type</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -1483,7 +1725,7 @@ export const PropertyDetailPage: React.FC = () => {
                       setSelectedRoomForInspection(null);
                       openEditRoomModal(room);
                     }}
-                    className="mt-2 px-3 py-1.5 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors cursor-pointer"
+                    className="mt-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 shadow-sm shadow-emerald-500/25 transition-all cursor-pointer"
                   >
                     Upload Room Photos
                   </button>
@@ -1491,56 +1733,56 @@ export const PropertyDetailPage: React.FC = () => {
               )}
 
               {/* Specs & Attributes Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-stone-100">
-                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2.5">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-emerald-100">
+                <div className="p-4.5 rounded-2xl border border-emerald-100 bg-emerald-50/20 space-y-2.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                     Pricing & Sellable Inventory
                   </span>
                   <div className="flex items-baseline justify-between">
-                    <span className="text-xs text-stone-600">Base Price:</span>
-                    <span className="text-base font-serif font-normal text-stone-900">
+                    <span className="text-xs text-slate-600 font-medium">Base Price:</span>
+                    <span className="text-base font-serif font-normal text-emerald-950">
                       {selectedRoomForInspection.basePricePerNight?.toLocaleString()} PKR / night
                     </span>
                   </div>
                   {selectedRoomForInspection.pricing?.extraAdultRate ? (
-                    <div className="flex justify-between text-xs text-stone-600">
+                    <div className="flex justify-between text-xs text-slate-600">
                       <span>Extra Adult Rate:</span>
-                      <span>+{selectedRoomForInspection.pricing.extraAdultRate.toLocaleString()} PKR / night</span>
+                      <span className="font-medium">+{selectedRoomForInspection.pricing.extraAdultRate.toLocaleString()} PKR / night</span>
                     </div>
                   ) : null}
                   {selectedRoomForInspection.pricing?.extraChildRate ? (
-                    <div className="flex justify-between text-xs text-stone-600">
+                    <div className="flex justify-between text-xs text-slate-600">
                       <span>Extra Child Rate:</span>
-                      <span>+{selectedRoomForInspection.pricing.extraChildRate.toLocaleString()} PKR / night</span>
+                      <span className="font-medium">+{selectedRoomForInspection.pricing.extraChildRate.toLocaleString()} PKR / night</span>
                     </div>
                   ) : null}
-                  <div className="flex justify-between text-xs text-stone-600 pt-1 border-t border-stone-200/60">
+                  <div className="flex justify-between text-xs text-slate-600 pt-1 border-t border-emerald-100">
                     <span>Sellable Units:</span>
-                    <span className="font-medium text-stone-900">{selectedRoomForInspection.totalUnits} rooms</span>
+                    <span className="font-semibold text-slate-900">{selectedRoomForInspection.totalUnits} rooms</span>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2.5">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                <div className="p-4.5 rounded-2xl border border-emerald-100 bg-emerald-50/20 space-y-2.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                     Room Dimensions & Layout
                   </span>
-                  <div className="flex justify-between text-xs text-stone-600">
+                  <div className="flex justify-between text-xs text-slate-600">
                     <span>Floor Area:</span>
-                    <span className="font-mono text-stone-900">
+                    <span className="font-mono text-emerald-900 font-medium">
                       {selectedRoomForInspection.roomSizeSqm} m² / {selectedRoomForInspection.roomSizeSqft} ft²
                     </span>
                   </div>
-                  <div className="flex justify-between text-xs text-stone-600">
+                  <div className="flex justify-between text-xs text-slate-600">
                     <span>Outdoor Space:</span>
-                    <span>{OUTDOOR_LABELS[selectedRoomForInspection.outdoorSpace || 'NONE']}</span>
+                    <span className="font-medium text-slate-800">{OUTDOOR_LABELS[selectedRoomForInspection.outdoorSpace || 'NONE']}</span>
                   </div>
-                  <div className="flex justify-between text-xs text-stone-600">
+                  <div className="flex justify-between text-xs text-slate-600">
                     <span>View Classification:</span>
-                    <span>{VIEW_LABELS[selectedRoomForInspection.viewType || 'CITY_VIEW']}</span>
+                    <span className="font-medium text-slate-800">{VIEW_LABELS[selectedRoomForInspection.viewType || 'CITY_VIEW']}</span>
                   </div>
-                  <div className="flex justify-between text-xs text-stone-600 pt-1 border-t border-stone-200/60">
+                  <div className="flex justify-between text-xs text-slate-600 pt-1 border-t border-emerald-100">
                     <span>Meal Arrangement:</span>
-                    <span className="font-medium text-emerald-800">
+                    <span className="font-semibold text-emerald-800">
                       {MEAL_LABELS[selectedRoomForInspection.mealPlan || 'ROOM_ONLY']}
                     </span>
                   </div>
@@ -1549,16 +1791,16 @@ export const PropertyDetailPage: React.FC = () => {
 
               {/* Occupancy, Bedding & Bath Specs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2 text-xs">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                <div className="p-4.5 rounded-2xl border border-emerald-100 bg-emerald-50/20 space-y-2 text-xs">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                     Occupancy & Bed Setup
                   </span>
-                  <p className="text-stone-800 font-medium">
+                  <p className="text-slate-800 font-medium">
                     Max Occupancy: {selectedRoomForInspection.maxOccupancy.adults} Adults, {selectedRoomForInspection.maxOccupancy.children} Children
                   </p>
-                  <p className="text-stone-600">Bed: {selectedRoomForInspection.bedConfig}</p>
+                  <p className="text-slate-600">Bed: {selectedRoomForInspection.bedConfig}</p>
                   {selectedRoomForInspection.bedding && (
-                    <p className="text-stone-500 text-[11px]">
+                    <p className="text-slate-500 text-[11px]">
                       {selectedRoomForInspection.bedding.allowsRollaway
                         ? `Rollaway bed permitted (+${selectedRoomForInspection.bedding.rollawayFee?.toLocaleString()} PKR)`
                         : 'No rollaway beds'}
@@ -1567,14 +1809,14 @@ export const PropertyDetailPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/30 space-y-2 text-xs">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                <div className="p-4.5 rounded-2xl border border-emerald-100 bg-emerald-50/20 space-y-2 text-xs">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                     Bathroom Specifications
                   </span>
-                  <p className="text-stone-800 font-medium">
+                  <p className="text-slate-800 font-semibold">
                     {selectedRoomForInspection.bathroom?.bathroomCount || 1} Full Bathroom
                   </p>
-                  <p className="text-stone-600">
+                  <p className="text-slate-600">
                     {selectedRoomForInspection.bathroom?.hasTub && 'Soaking Bathtub · '}
                     {selectedRoomForInspection.bathroom?.hasWalkInShower && 'Walk-in Rain Shower · '}
                     {selectedRoomForInspection.bathroom?.hasDoubleVanity ? 'Double Vanity' : 'Single Vanity'}
@@ -1585,14 +1827,14 @@ export const PropertyDetailPage: React.FC = () => {
               {/* Included Room Amenities */}
               {selectedRoomForInspection.amenities && selectedRoomForInspection.amenities.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-semibold block">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                     Room Features & Amenities
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedRoomForInspection.amenities.map((am, i) => (
                       <span
                         key={i}
-                        className="px-2.5 py-1 rounded-md text-xs font-medium bg-stone-100 text-stone-800 border border-stone-200/60"
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50/70 text-emerald-800 border border-emerald-200/60"
                       >
                         {am}
                       </span>
@@ -1603,11 +1845,11 @@ export const PropertyDetailPage: React.FC = () => {
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="flex items-center justify-between p-5 border-t border-stone-200 bg-stone-50/50">
+            <div className="flex items-center justify-between p-5 border-t border-emerald-100 bg-emerald-50/30">
               <button
                 type="button"
                 onClick={() => setSelectedRoomForInspection(null)}
-                className="px-4 py-2 border border-stone-200 text-stone-600 hover:text-stone-900 hover:bg-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                className="px-4 py-2 border border-emerald-200 text-emerald-700 hover:text-emerald-900 hover:bg-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Close Viewer
               </button>
@@ -1619,7 +1861,7 @@ export const PropertyDetailPage: React.FC = () => {
                   setSelectedRoomForInspection(null);
                   openEditRoomModal(room);
                 }}
-                className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm shadow-emerald-500/25 active:scale-95"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Edit Room Type & Photos</span>
@@ -1631,23 +1873,23 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Edit Room Modal */}
       {selectedRoomForEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-2xs">
-          <div className="bg-white border border-stone-200 rounded-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-xl p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200 mb-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-2xs">
+          <div className="bg-white border border-emerald-100 rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-xl p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-100 mb-5">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-stone-400">Inventory Management</span>
-                <h3 className="text-lg font-serif text-stone-900 font-normal">Edit Room: {selectedRoomForEdit.name}</h3>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-700 font-bold">Inventory Management</span>
+                <h3 className="text-lg font-serif text-slate-900 font-normal">Edit Room: {selectedRoomForEdit.name}</h3>
               </div>
               <button
                 onClick={() => setSelectedRoomForEdit(null)}
-                className="p-1 rounded-md text-stone-400 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-emerald-50 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {editRoomError && (
-              <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 <span>{editRoomError}</span>
               </div>
@@ -1655,8 +1897,8 @@ export const PropertyDetailPage: React.FC = () => {
 
             <form onSubmit={handleUpdateRoom} className="space-y-5">
               {/* Photo Management Section */}
-              <div className="p-4 rounded-xl border border-stone-200 bg-stone-50/50 space-y-3">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold block">
+              <div className="p-4.5 rounded-2xl border border-emerald-100 bg-emerald-50/20 space-y-3">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   Room Photos & Visual Gallery
                 </span>
                 <ImageUploader
@@ -1671,39 +1913,39 @@ export const PropertyDetailPage: React.FC = () => {
 
               {/* Classification & Identity */}
               <div className="space-y-3">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   1. Classification & Identity
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Name *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Room Name *</label>
                     <input
                       type="text"
                       required
                       value={editRoomForm.name}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, name: e.target.value })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Code *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Code *</label>
                     <input
                       type="text"
                       required
                       value={editRoomForm.code}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, code: e.target.value.toUpperCase() })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs font-mono uppercase text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs font-mono uppercase text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Tier / Category</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Tier / Category</label>
                     <select
                       value={editRoomForm.category}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, category: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="STANDARD">Standard Room</option>
                       <option value="DELUXE">Deluxe Room</option>
@@ -1714,11 +1956,11 @@ export const PropertyDetailPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">View Type</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">View Type</label>
                     <select
                       value={editRoomForm.viewType}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, viewType: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="CITY_VIEW">City View</option>
                       <option value="SEA_VIEW">Sea View</option>
@@ -1730,11 +1972,11 @@ export const PropertyDetailPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Outdoor Space</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Outdoor Space</label>
                     <select
                       value={editRoomForm.outdoorSpace}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, outdoorSpace: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="NONE">No Outdoor Space</option>
                       <option value="BALCONY">Private Balcony</option>
@@ -1746,73 +1988,73 @@ export const PropertyDetailPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Description</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Room Description</label>
                   <textarea
                     rows={2}
                     value={editRoomForm.description}
                     onChange={(e) => setEditRoomForm({ ...editRoomForm, description: e.target.value })}
-                    className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                    className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                   />
                 </div>
               </div>
 
               {/* Pricing & Inventory */}
-              <div className="space-y-3 pt-3 border-t border-stone-100">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+              <div className="space-y-3 pt-3 border-t border-emerald-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   2. Pricing & Sellable Inventory
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Base Price (PKR) *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Base Price (PKR) *</label>
                     <input
                       type="number"
                       required
                       min={0}
                       value={editRoomForm.basePricePerNight}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, basePricePerNight: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Extra Adult (PKR)</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Extra Adult (PKR)</label>
                     <input
                       type="number"
                       min={0}
                       value={editRoomForm.extraAdultRate}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, extraAdultRate: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Extra Child (PKR)</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Extra Child (PKR)</label>
                     <input
                       type="number"
                       min={0}
                       value={editRoomForm.extraChildRate}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, extraChildRate: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Sellable Units *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Sellable Units *</label>
                     <input
                       type="number"
                       required
                       min={1}
                       value={editRoomForm.totalUnits}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, totalUnits: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Meal Plan</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Meal Plan</label>
                     <select
                       value={editRoomForm.mealPlan}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, mealPlan: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="ROOM_ONLY">Room Only</option>
                       <option value="BREAKFAST_INCLUDED">Breakfast Included</option>
@@ -1821,7 +2063,7 @@ export const PropertyDetailPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Area (m²)</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Room Area (m²)</label>
                     <input
                       type="number"
                       value={editRoomForm.roomSizeSqm}
@@ -1833,55 +2075,55 @@ export const PropertyDetailPage: React.FC = () => {
                           roomSizeSqft: Math.round(sqm * 10.764),
                         });
                       }}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Area (sqft)</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Room Area (sqft)</label>
                     <input
                       type="number"
                       value={editRoomForm.roomSizeSqft}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, roomSizeSqft: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white font-mono"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Occupancy & Bedding */}
-              <div className="space-y-3 pt-3 border-t border-stone-100">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+              <div className="space-y-3 pt-3 border-t border-emerald-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   3. Occupancy, Bedding & Bath
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Adults *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Adults *</label>
                     <input
                       type="number"
                       min={1}
                       value={editRoomForm.adults}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, adults: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Children</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Children</label>
                     <input
                       type="number"
                       min={0}
                       value={editRoomForm.children}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, children: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Bed Configuration *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Bed Configuration *</label>
                     <input
                       type="text"
                       required
                       value={editRoomForm.bedConfig}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, bedConfig: e.target.value })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                 </div>
@@ -1893,9 +2135,9 @@ export const PropertyDetailPage: React.FC = () => {
                       id="edit-tub"
                       checked={editRoomForm.hasTub}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, hasTub: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
                     />
-                    <label htmlFor="edit-tub" className="text-xs text-stone-700 font-medium">Soaking Bathtub</label>
+                    <label htmlFor="edit-tub" className="text-xs text-slate-700 font-medium cursor-pointer">Soaking Bathtub</label>
                   </div>
                   <div className="flex items-center gap-2 pt-2">
                     <input
@@ -1903,9 +2145,9 @@ export const PropertyDetailPage: React.FC = () => {
                       id="edit-shower"
                       checked={editRoomForm.hasWalkInShower}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, hasWalkInShower: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
                     />
-                    <label htmlFor="edit-shower" className="text-xs text-stone-700 font-medium">Walk-in Shower</label>
+                    <label htmlFor="edit-shower" className="text-xs text-slate-700 font-medium cursor-pointer">Walk-in Shower</label>
                   </div>
                   <div className="flex items-center gap-2 pt-2">
                     <input
@@ -1913,16 +2155,16 @@ export const PropertyDetailPage: React.FC = () => {
                       id="edit-vanity"
                       checked={editRoomForm.hasDoubleVanity}
                       onChange={(e) => setEditRoomForm({ ...editRoomForm, hasDoubleVanity: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
                     />
-                    <label htmlFor="edit-vanity" className="text-xs text-stone-700 font-medium">Double Vanity</label>
+                    <label htmlFor="edit-vanity" className="text-xs text-slate-700 font-medium cursor-pointer">Double Vanity</label>
                   </div>
                 </div>
               </div>
 
               {/* Room Amenities */}
-              <div className="space-y-3 pt-3 border-t border-stone-100">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+              <div className="space-y-3 pt-3 border-t border-emerald-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   4. Room Features & Amenities
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -1946,10 +2188,10 @@ export const PropertyDetailPage: React.FC = () => {
                         key={am}
                         type="button"
                         onClick={() => handleToggleEditRoomAmenity(am)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-stone-900 text-white border-stone-900'
-                            : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-500/20'
+                            : 'bg-white text-slate-700 border-emerald-200/80 hover:border-emerald-400 hover:bg-emerald-50/40'
                         }`}
                       >
                         {am}
@@ -1960,18 +2202,18 @@ export const PropertyDetailPage: React.FC = () => {
               </div>
 
               {/* Form Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-200">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-emerald-100">
                 <button
                   type="button"
                   onClick={() => setSelectedRoomForEdit(null)}
-                  className="px-4 py-2 border border-stone-200 text-stone-600 hover:text-stone-900 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                  className="px-4 py-2 border border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editRoomSubmitting}
-                  className="px-4 py-2 bg-stone-900 text-white rounded-lg text-xs font-medium hover:bg-stone-800 transition-colors disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-all disabled:opacity-50 cursor-pointer shadow-sm shadow-emerald-500/25 active:scale-95"
                 >
                   {editRoomSubmitting ? 'Saving...' : 'Save Room Changes'}
                 </button>
@@ -1983,23 +2225,23 @@ export const PropertyDetailPage: React.FC = () => {
 
       {/* Add Room Modal (Luxury Hospitality Grade) */}
       {isRoomModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/30">
-          <div className="bg-white border border-stone-200 rounded-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-lg p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200 mb-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-2xs">
+          <div className="bg-white border border-emerald-100 rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-xl p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-100 mb-5">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-stone-400">Inventory Setup</span>
-                <h3 className="text-lg font-serif text-stone-900 font-normal">Add Room Type</h3>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-700 font-bold">Inventory Setup</span>
+                <h3 className="text-lg font-serif text-slate-900 font-normal">Add Room Type</h3>
               </div>
               <button
                 onClick={() => setIsRoomModalOpen(false)}
-                className="p-1 rounded-md text-stone-400 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-emerald-50 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {roomError && (
-              <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 <span>{roomError}</span>
               </div>
@@ -2008,41 +2250,41 @@ export const PropertyDetailPage: React.FC = () => {
             <form onSubmit={handleCreateRoom} className="space-y-5">
               {/* Section 1: Identity & Category */}
               <div className="space-y-3">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   1. Classification & Identity
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Room Name *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Room Name *</label>
                     <input
                       type="text"
                       required
                       value={roomForm.name}
                       onChange={(e) => setRoomForm({ ...roomForm, name: e.target.value })}
                       placeholder="e.g. Royal Executive Suite"
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Code *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Code *</label>
                     <input
                       type="text"
                       required
                       value={roomForm.code}
                       onChange={(e) => setRoomForm({ ...roomForm, code: e.target.value.toUpperCase() })}
                       placeholder="e.g. ROYAL-EXEC"
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs font-mono uppercase text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs font-mono uppercase text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Tier / Category</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Tier / Category</label>
                     <select
                       value={roomForm.category}
                       onChange={(e) => setRoomForm({ ...roomForm, category: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="STANDARD">Standard Room</option>
                       <option value="DELUXE">Deluxe Room</option>
@@ -2053,11 +2295,11 @@ export const PropertyDetailPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">View / Outlook</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">View / Outlook</label>
                     <select
                       value={roomForm.viewType}
                       onChange={(e) => setRoomForm({ ...roomForm, viewType: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="CITY_VIEW">City Skyline View</option>
                       <option value="SEA_VIEW">Sea / Ocean View</option>
@@ -2069,11 +2311,11 @@ export const PropertyDetailPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Outdoor Space</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Outdoor Space</label>
                     <select
                       value={roomForm.outdoorSpace}
                       onChange={(e) => setRoomForm({ ...roomForm, outdoorSpace: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="NONE">None</option>
                       <option value="BALCONY">Private Balcony</option>
@@ -2085,25 +2327,25 @@ export const PropertyDetailPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1">Editorial Description</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Editorial Description</label>
                   <textarea
                     rows={2}
                     value={roomForm.description}
                     onChange={(e) => setRoomForm({ ...roomForm, description: e.target.value })}
                     placeholder="Describe sensory details, natural light, view, and unique furnishings..."
-                    className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white resize-none"
+                    className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white resize-none"
                   />
                 </div>
               </div>
 
               {/* Section 2: Space, Capacity & Bedding */}
-              <div className="space-y-3 pt-3 border-t border-stone-200">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+              <div className="space-y-3 pt-3 border-t border-emerald-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   2. Space, Bedding & Capacity
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[10px] font-medium text-stone-700 mb-1">Size (m²)</label>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">Size (m²)</label>
                     <input
                       type="number"
                       min={10}
@@ -2116,44 +2358,44 @@ export const PropertyDetailPage: React.FC = () => {
                           roomSizeSqft: Math.round(sqm * 10.764),
                         });
                       }}
-                      className="w-full p-1.5 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-medium text-stone-700 mb-1">Size (ft²)</label>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">Size (ft²)</label>
                     <input
                       type="number"
                       min={100}
                       value={roomForm.roomSizeSqft}
                       onChange={(e) => setRoomForm({ ...roomForm, roomSizeSqft: Number(e.target.value) })}
-                      className="w-full p-1.5 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-medium text-stone-700 mb-1">Max Adults *</label>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">Max Adults *</label>
                     <input
                       type="number"
                       min={1}
                       value={roomForm.adults}
                       onChange={(e) => setRoomForm({ ...roomForm, adults: Number(e.target.value) })}
-                      className="w-full p-1.5 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-medium text-stone-700 mb-1">Max Children</label>
+                    <label className="block text-[10px] font-semibold text-slate-700 mb-1">Max Children</label>
                     <input
                       type="number"
                       min={0}
                       value={roomForm.children}
                       onChange={(e) => setRoomForm({ ...roomForm, children: Number(e.target.value) })}
-                      className="w-full p-1.5 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Primary Bed Type *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Primary Bed Type *</label>
                     <select
                       value={roomForm.primaryBed}
                       onChange={(e) => {
@@ -2164,7 +2406,7 @@ export const PropertyDetailPage: React.FC = () => {
                           bedConfig: `${roomForm.bedCount} ${bed} Bed${roomForm.bedCount > 1 ? 's' : ''}`,
                         });
                       }}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     >
                       <option value="Super King">Super King Bed</option>
                       <option value="King">King Bed</option>
@@ -2175,39 +2417,39 @@ export const PropertyDetailPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Bed Configuration</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Bed Configuration</label>
                     <input
                       type="text"
                       required
                       value={roomForm.bedConfig}
                       onChange={(e) => setRoomForm({ ...roomForm, bedConfig: e.target.value })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Total Sellable Units *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Total Sellable Units *</label>
                     <input
                       type="number"
                       min={1}
                       required
                       value={roomForm.totalUnits}
                       onChange={(e) => setRoomForm({ ...roomForm, totalUnits: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
                 </div>
 
                 {/* Extra Bed Policies */}
-                <div className="p-3 rounded-lg border border-stone-200 bg-stone-50/40 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/20 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={roomForm.allowsCrib}
                       onChange={(e) => setRoomForm({ ...roomForm, allowsCrib: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
                     />
-                    <span>Baby Crib Allowed</span>
+                    <span className="font-medium text-slate-700">Baby Crib Allowed</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -2215,20 +2457,20 @@ export const PropertyDetailPage: React.FC = () => {
                       type="checkbox"
                       checked={roomForm.allowsRollaway}
                       onChange={(e) => setRoomForm({ ...roomForm, allowsRollaway: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
                     />
-                    <span>Rollaway Bed Allowed</span>
+                    <span className="font-medium text-slate-700">Rollaway Bed Allowed</span>
                   </label>
 
                   {roomForm.allowsRollaway && (
                     <div>
-                      <label className="block text-[10px] font-medium text-stone-600 mb-0.5">Rollaway Fee (PKR)</label>
+                      <label className="block text-[10px] font-semibold text-emerald-800 mb-0.5">Rollaway Fee (PKR)</label>
                       <input
                         type="number"
                         min={0}
                         value={roomForm.rollawayFee}
                         onChange={(e) => setRoomForm({ ...roomForm, rollawayFee: Number(e.target.value) })}
-                        className="w-full p-1 rounded border border-stone-200 text-xs bg-white"
+                        className="w-full p-1.5 rounded-lg border border-emerald-200 text-xs bg-white font-mono"
                       />
                     </div>
                   )}
@@ -2236,19 +2478,19 @@ export const PropertyDetailPage: React.FC = () => {
               </div>
 
               {/* Section 3: Luxury Bathroom & Accessibility */}
-              <div className="space-y-3 pt-3 border-t border-stone-200">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+              <div className="space-y-3 pt-3 border-t border-emerald-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   3. Luxury Bathroom & Room Specifications
                 </span>
-                <div className="p-3 rounded-lg border border-stone-200 bg-stone-50/40 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/20 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={roomForm.hasTub}
                       onChange={(e) => setRoomForm({ ...roomForm, hasTub: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
                     />
-                    <span>Deep Soaking Tub</span>
+                    <span className="font-medium text-slate-700">Deep Soaking Tub</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -2256,9 +2498,9 @@ export const PropertyDetailPage: React.FC = () => {
                       type="checkbox"
                       checked={roomForm.hasWalkInShower}
                       onChange={(e) => setRoomForm({ ...roomForm, hasWalkInShower: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
                     />
-                    <span>Walk-in Rain Shower</span>
+                    <span className="font-medium text-slate-700">Walk-in Rain Shower</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -2266,9 +2508,9 @@ export const PropertyDetailPage: React.FC = () => {
                       type="checkbox"
                       checked={roomForm.hasDoubleVanity}
                       onChange={(e) => setRoomForm({ ...roomForm, hasDoubleVanity: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
                     />
-                    <span>Double Vanity</span>
+                    <span className="font-medium text-slate-700">Double Vanity</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -2276,48 +2518,48 @@ export const PropertyDetailPage: React.FC = () => {
                       type="checkbox"
                       checked={roomForm.isAccessible}
                       onChange={(e) => setRoomForm({ ...roomForm, isAccessible: e.target.checked })}
-                      className="w-4 h-4 rounded border-stone-300 text-stone-900"
+                      className="w-4 h-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
                     />
-                    <span>Wheelchair (ADA)</span>
+                    <span className="font-medium text-slate-700">Wheelchair (ADA)</span>
                   </label>
                 </div>
               </div>
 
               {/* Section 4: Pricing & Meal Plan */}
-              <div className="space-y-3 pt-3 border-t border-stone-200">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 font-medium block">
+              <div className="space-y-3 pt-3 border-t border-emerald-100">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold block">
                   4. Pricing & Meal Inclusions
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Base Price / Night (PKR) *</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Base Price / Night (PKR) *</label>
                     <input
                       type="number"
                       min={0}
                       required
                       value={roomForm.basePricePerNight}
                       onChange={(e) => setRoomForm({ ...roomForm, basePricePerNight: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none focus:border-stone-900 bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 bg-white font-mono"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Extra Adult Fee (PKR)</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Extra Adult Fee (PKR)</label>
                     <input
                       type="number"
                       min={0}
                       value={roomForm.extraAdultRate}
                       onChange={(e) => setRoomForm({ ...roomForm, extraAdultRate: Number(e.target.value) })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none bg-white font-mono"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-stone-700 mb-1">Meal Plan Inclusions</label>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Meal Plan Inclusions</label>
                     <select
                       value={roomForm.mealPlan}
                       onChange={(e) => setRoomForm({ ...roomForm, mealPlan: e.target.value as any })}
-                      className="w-full p-2 rounded-lg border border-stone-200 text-xs text-stone-900 focus:outline-none bg-white"
+                      className="w-full p-2.5 rounded-xl border border-emerald-200 text-xs text-slate-900 focus:outline-none bg-white"
                     >
                       <option value="ROOM_ONLY">Room Only (European Plan)</option>
                       <option value="BREAKFAST_INCLUDED">Breakfast Included (Continental)</option>
@@ -2329,7 +2571,7 @@ export const PropertyDetailPage: React.FC = () => {
               </div>
 
               {/* Section 5: Photos & Media Gallery */}
-              <div className="pt-3 border-t border-stone-200">
+              <div className="pt-3 border-t border-emerald-100">
                 <ImageUploader
                   label="Room Photos"
                   helperText="Upload photos or add image URLs. The first image will be the primary card photo."
@@ -2340,9 +2582,9 @@ export const PropertyDetailPage: React.FC = () => {
               </div>
 
               {/* Section 6: Room Amenities Checklist */}
-              <div className="pt-3 border-t border-stone-200">
-                <label className="block text-[11px] font-medium text-stone-700 mb-1.5">Selected Amenities</label>
-                <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-2 rounded-lg border border-stone-200 bg-stone-50/50">
+              <div className="pt-3 border-t border-emerald-100">
+                <label className="block text-[11px] font-semibold text-emerald-900 mb-1.5">Selected Amenities</label>
+                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2.5 rounded-xl border border-emerald-100 bg-emerald-50/20">
                   {[
                     'Private Balcony with City View',
                     'Luxury Bathtub',
@@ -2364,10 +2606,10 @@ export const PropertyDetailPage: React.FC = () => {
                         key={item}
                         type="button"
                         onClick={() => handleToggleRoomAmenity(item)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border transition-all cursor-pointer ${
                           checked
-                            ? 'bg-stone-900 text-white border-stone-900'
-                            : 'bg-white text-stone-600 border-stone-200'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-500/20'
+                            : 'bg-white text-slate-700 border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50/40'
                         }`}
                       >
                         {item}
@@ -2378,18 +2620,18 @@ export const PropertyDetailPage: React.FC = () => {
               </div>
 
               {/* Modal Buttons */}
-              <div className="pt-3 border-t border-stone-200 flex justify-end gap-2">
+              <div className="pt-3 border-t border-emerald-100 flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsRoomModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg border border-stone-200 text-stone-600 text-xs font-medium hover:bg-stone-50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={roomSubmitting}
-                  className="px-4 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-medium hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-all cursor-pointer shadow-sm shadow-emerald-500/25 active:scale-95"
                 >
                   {roomSubmitting ? 'Saving...' : 'Add Room to Catalog'}
                 </button>

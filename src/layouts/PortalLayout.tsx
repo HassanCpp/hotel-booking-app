@@ -1,7 +1,7 @@
 import React from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut } from 'lucide-react';
+import { LogOut, Building, BedDouble, CalendarDays, Settings, Percent, Tag, Star } from 'lucide-react';
 
 export const PortalLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -14,33 +14,34 @@ export const PortalLayout: React.FC = () => {
   };
 
   const navLinks = [
-    { name: 'Overview', path: '/portal' },
-    { name: 'Properties', path: '/portal#properties' },
-    { name: 'Rooms & Rates', path: '/portal#rooms' },
-    { name: 'Knowledge', path: '/portal#rag' },
-    { name: 'Reservations', path: '/portal#bookings' },
-    { name: 'Settings', path: '/portal/settings' },
+    { name: 'Overview', path: '/portal', icon: Building },
+    { name: 'Reservations', path: '/portal/reservations', icon: CalendarDays },
+    { name: 'Availability & Tape Chart', path: '/portal/availability', icon: BedDouble },
+    { name: 'Rate Plans', path: '/portal/rate-plans', icon: Percent },
+    { name: 'Promo Codes', path: '/portal/promo-codes', icon: Tag },
+    { name: 'Guest Reviews', path: '/portal/reviews', icon: Star },
+    { name: 'Settings', path: '/portal/settings', icon: Settings },
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] flex flex-col">
+    <div className="min-h-screen bg-[#F6F9F6] flex flex-col text-slate-800">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-50 bg-white border-b border-stone-200 px-6 py-3.5 flex items-center justify-between">
+      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-emerald-100/80 px-6 py-3.5 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-md bg-stone-900 text-stone-100 font-serif flex items-center justify-center font-medium text-xs">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-800 to-emerald-600 text-white font-serif flex items-center justify-center font-bold text-sm shadow-sm shadow-emerald-800/25">
               {user?.hotelAccountName ? user.hotelAccountName[0] : 'H'}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-serif text-base tracking-tight font-medium text-stone-900 leading-none">
+                <span className="font-serif text-base tracking-tight font-medium text-slate-900 leading-none">
                   {user?.hotelAccountName || 'Hotel Operating Portal'}
                 </span>
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                   Active
                 </span>
               </div>
-              <span className="text-[10px] font-mono text-stone-400 block mt-0.5">
+              <span className="text-[10px] font-mono text-emerald-700 block mt-0.5 tracking-wider font-medium">
                 TENANT ID: {user?.hotelAccountId?.slice(-8) || 'GLOBAL'}
               </span>
             </div>
@@ -49,17 +50,20 @@ export const PortalLayout: React.FC = () => {
 
         {/* Right User & Logout */}
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-3 pl-3 border-l border-stone-200">
+          <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
             <div className="text-right hidden sm:block">
-              <span className="text-xs font-medium text-stone-900 block">{user?.fullName}</span>
-              <span className="text-[10px] uppercase font-mono text-stone-400 block tracking-wider">
+              <span className="text-xs font-semibold text-slate-900 block">{user?.fullName}</span>
+              <span className="text-[10px] uppercase font-mono text-emerald-700 block tracking-wider font-medium">
                 {user?.role}
               </span>
+            </div>
+            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-xs flex items-center justify-center border border-emerald-200">
+              {user?.fullName ? user.fullName[0] : 'H'}
             </div>
             <button
               onClick={handleLogout}
               title="Sign Out"
-              className="p-2 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer"
+              className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -67,20 +71,22 @@ export const PortalLayout: React.FC = () => {
         </div>
       </header>
 
-      {/* Sub Navigation Bar */}
-      <nav className="border-b border-stone-200/70 bg-white px-6 py-2 flex items-center gap-1.5 overflow-x-auto text-xs">
+      {/* Sub Navigation Bar with Forest Green Highlights */}
+      <nav className="border-b border-emerald-100/70 bg-white px-6 py-2 flex items-center gap-1.5 overflow-x-auto text-xs shadow-xs">
         {navLinks.map((item) => {
           const isActive = location.pathname === item.path;
+          const Icon = item.icon;
           return (
             <Link
               key={item.name}
               to={item.path}
-              className={`px-3 py-1.5 rounded-lg transition-colors text-xs font-medium ${
+              className={`px-3.5 py-1.5 rounded-xl transition-all flex items-center gap-1.5 text-xs ${
                 isActive
-                  ? 'bg-stone-100 text-stone-900 font-semibold'
-                  : 'text-stone-500 hover:text-stone-900 hover:bg-stone-50'
+                  ? 'bg-emerald-800 text-white font-semibold shadow-xs shadow-emerald-900/20'
+                  : 'text-slate-600 hover:text-emerald-800 hover:bg-emerald-50/50'
               }`}
             >
+              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
               <span>{item.name}</span>
             </Link>
           );
@@ -93,7 +99,7 @@ export const PortalLayout: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-stone-200/80 py-4 px-6 text-center text-[11px] text-stone-400">
+      <footer className="border-t border-emerald-100/60 bg-white py-4 px-6 text-center text-[11px] text-slate-400">
         {user?.hotelAccountName} — Hotel Operations Workspace
       </footer>
     </div>

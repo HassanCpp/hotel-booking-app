@@ -6,6 +6,14 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
+  loginWithGoogle: (data: {
+    email?: string;
+    name?: string;
+    googleId?: string;
+    avatar?: string;
+    credential?: string;
+  }) => Promise<User>;
+  registerGuest: (data: { email: string; fullName: string; password?: string; phone?: string; nationality?: string }) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -42,6 +50,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return loggedInUser;
   };
 
+  const loginWithGoogle = async (data: {
+    email?: string;
+    name?: string;
+    googleId?: string;
+    avatar?: string;
+    credential?: string;
+  }): Promise<User> => {
+    const res = await api.post('/auth/google', data);
+    const { user: loggedInUser, accessToken } = res.data.data;
+    setAccessToken(accessToken);
+    setUser(loggedInUser);
+    return loggedInUser;
+  };
+
+  const registerGuest = async (data: {
+    email: string;
+    fullName: string;
+    password?: string;
+    phone?: string;
+    nationality?: string;
+  }): Promise<User> => {
+    const res = await api.post('/guest/register', data);
+    const { user: registeredUser, accessToken } = res.data.data;
+    setAccessToken(accessToken);
+    setUser(registeredUser);
+    return registeredUser;
+  };
+
   const logout = async (): Promise<void> => {
     try {
       await api.post('/auth/logout');
@@ -54,7 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, loginWithGoogle, registerGuest, logout }}>
       {children}
     </AuthContext.Provider>
   );

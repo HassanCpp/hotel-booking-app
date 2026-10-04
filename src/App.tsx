@@ -1,44 +1,54 @@
-import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { LoginPage } from './pages/auth/LoginPage';
+
+// Super Admin Layout & Pages
 import { AdminLayout } from './layouts/AdminLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { HotelDetailPage } from './pages/admin/HotelDetailPage';
+
+// Hotel Operations Portal Layout & Pages
 import { PortalLayout } from './layouts/PortalLayout';
 import { PortalDashboard } from './pages/portal/PortalDashboard';
 import { PropertyDetailPage } from './pages/portal/PropertyDetailPage';
 import { SettingsPage } from './pages/portal/SettingsPage';
+import { ReservationsPage } from './pages/portal/ReservationsPage';
+import { BookingDetailPage } from './pages/portal/BookingDetailPage';
+import { AvailabilityCalendarPage } from './pages/portal/AvailabilityCalendarPage';
+import { RatePlansPage } from './pages/portal/RatePlansPage';
+import { PromoCodesPage } from './pages/portal/PromoCodesPage';
+import { ReviewsManagementPage } from './pages/portal/ReviewsManagementPage';
 
-const HomeRedirect: React.FC = () => {
-  const { user, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF9]">
-        <div className="w-6 h-6 border-2 border-stone-300 border-t-stone-800 rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (user.role === 'SUPER_ADMIN') {
-    return <Navigate to="/admin" replace />;
-  }
-
-  return <Navigate to="/portal" replace />;
-};
+// Public Marketplace & Guest Experience
+import { MarketplaceLayout } from './layouts/MarketplaceLayout';
+import { HomePage } from './pages/marketplace/HomePage';
+import { SearchResultsPage } from './pages/marketplace/SearchResultsPage';
+import { PropertyDetailPage as MarketplacePropertyDetailPage } from './pages/marketplace/PropertyDetailPage';
+import { CheckoutPage } from './pages/marketplace/CheckoutPage';
+import { WishlistPage } from './pages/guest/WishlistPage';
+import { GuestBookingsPage } from './pages/guest/GuestBookingsPage';
+import { GuestVoucherPage } from './pages/guest/GuestVoucherPage';
+import { WishlistProvider } from './context/WishlistContext';
 
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomeRedirect />} />
+      <WishlistProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public Marketplace & Guest Account Routes */}
+            <Route path="/" element={<MarketplaceLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="search" element={<SearchResultsPage />} />
+              <Route path="properties/:slug" element={<MarketplacePropertyDetailPage />} />
+              <Route path="checkout" element={<CheckoutPage />} />
+              <Route path="wishlist" element={<WishlistPage />} />
+              <Route path="guest/bookings" element={<GuestBookingsPage />} />
+              <Route path="guest/bookings/:bookingId/voucher" element={<GuestVoucherPage />} />
+            </Route>
+
+          {/* Admin & Staff Login */}
           <Route path="/login" element={<LoginPage />} />
 
           {/* Super Admin Protected Routes */}
@@ -54,7 +64,7 @@ export function App() {
             <Route path="hotels/:hotelId" element={<HotelDetailPage />} />
           </Route>
 
-          {/* Hotel Portal Protected Routes */}
+          {/* Hotel Operations Portal Protected Routes */}
           <Route
             path="/portal"
             element={
@@ -65,6 +75,12 @@ export function App() {
           >
             <Route index element={<PortalDashboard />} />
             <Route path="properties/:propertyId" element={<PropertyDetailPage />} />
+            <Route path="reservations" element={<ReservationsPage />} />
+            <Route path="reservations/:bookingId" element={<BookingDetailPage />} />
+            <Route path="availability" element={<AvailabilityCalendarPage />} />
+            <Route path="rate-plans" element={<RatePlansPage />} />
+            <Route path="promo-codes" element={<PromoCodesPage />} />
+            <Route path="reviews" element={<ReviewsManagementPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
 
@@ -72,6 +88,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </WishlistProvider>
     </AuthProvider>
   );
 }

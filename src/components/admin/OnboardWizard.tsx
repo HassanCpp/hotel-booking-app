@@ -178,26 +178,26 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
   const renderStepIndicator = () => {
     return (
       <div className="flex items-center justify-between w-full mb-8 relative">
-        <div className="absolute left-0 top-1/2 transform -translate-y-1/2 w-full h-[1px] bg-stone-200 -z-10"></div>
+        <div className="absolute left-0 top-1/2 transform -translate-y-1/2 w-full h-[2px] bg-emerald-100 -z-10"></div>
         {STEPS.map((step, index) => {
           const isActive = index === currentStep;
           const isCompleted = index < currentStep;
           return (
             <div key={step} className="flex flex-col items-center bg-white px-2">
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-sm mb-2 border ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold mb-2 border transition-all ${
                   isCompleted
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-600'
+                    ? 'bg-emerald-50 border-emerald-600 text-emerald-700'
                     : isActive
-                    ? 'bg-stone-900 border-stone-900 text-white'
-                    : 'bg-white border-stone-300 text-stone-300'
+                    ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm shadow-emerald-900/20 ring-2 ring-emerald-100'
+                    : 'bg-white border-slate-200 text-slate-300'
                 }`}
               >
-                {isCompleted ? <Check className="w-4 h-4" /> : index + 1}
+                {isCompleted ? <Check className="w-4 h-4 stroke-[3]" /> : index + 1}
               </div>
               <span
                 className={`text-[10px] font-mono uppercase tracking-wider ${
-                  isActive ? 'text-stone-900 font-medium' : isCompleted ? 'text-stone-600' : 'text-stone-300'
+                  isActive ? 'text-emerald-800 font-bold' : isCompleted ? 'text-slate-700 font-medium' : 'text-slate-300'
                 }`}
               >
                 {step}
@@ -214,14 +214,14 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
     
     return (
       <div className="mb-5">
-        <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-2">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-emerald-800 font-bold mb-2">
           {label}
         </label>
         {options ? (
           <select
             value={formData[field]}
             onChange={(e) => handleChange(field, e.target.value)}
-            className={`w-full px-3 py-2 bg-white border ${error ? 'border-rose-300' : 'border-stone-200'} rounded-lg text-sm text-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900 shadow-xs`}
+            className={`w-full px-3.5 py-2.5 bg-white border ${error ? 'border-rose-300' : 'border-slate-200'} rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 shadow-xs transition-all cursor-pointer`}
           >
             {options.map(opt => (
               <option key={opt} value={opt}>{opt}</option>
@@ -233,7 +233,7 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
             onChange={(e) => handleChange(field, e.target.value)}
             rows={2}
             placeholder={placeholder}
-            className={`w-full px-3 py-2 bg-white border ${error ? 'border-rose-300' : 'border-stone-200'} rounded-lg text-sm text-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900 shadow-xs`}
+            className={`w-full px-3.5 py-2.5 bg-white border ${error ? 'border-rose-300' : 'border-slate-200'} rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 shadow-xs transition-all`}
           />
         ) : (
           <input
@@ -241,25 +241,25 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
             value={formData[field]}
             onChange={(e) => handleChange(field, e.target.value)}
             placeholder={placeholder}
-            className={`w-full px-3 py-2 bg-white border ${error ? 'border-rose-300' : 'border-stone-200'} rounded-lg text-sm text-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900 shadow-xs`}
+            className={`w-full px-3.5 py-2.5 bg-white border ${error ? 'border-rose-300' : 'border-slate-200'} rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 shadow-xs transition-all`}
           />
         )}
         
         {field === 'name' && (
-          <div className="mt-1.5 text-xs text-stone-500 font-mono">
-            /{getSlugPreview(formData.name)}
+          <div className="mt-1.5 text-xs text-emerald-700 font-mono font-medium">
+            Slug preview: /{getSlugPreview(formData.name)}
           </div>
         )}
         
         {field === 'adminPassword' && formData.adminPassword.length > 0 && (
-          <div className={`mt-1.5 text-xs ${getPasswordStrength(formData.adminPassword)?.color}`}>
+          <div className={`mt-1.5 text-xs font-semibold ${getPasswordStrength(formData.adminPassword)?.color}`}>
             Strength: {getPasswordStrength(formData.adminPassword)?.label}
           </div>
         )}
 
         {error && (
           <div className="mt-1.5 text-xs text-rose-600 flex items-center">
-            <AlertCircle className="w-3 h-3 mr-1" />
+            <AlertCircle className="w-3.5 h-3.5 mr-1" />
             {error}
           </div>
         )}
@@ -268,13 +268,16 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/30 backdrop-blur-[1px]">
-      <div className="w-full max-w-2xl bg-white border border-stone-200 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+      <div className="w-full max-w-2xl bg-white border border-emerald-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-[#FAFAF9]">
-          <h2 className="text-xl font-serif text-stone-900">Onboard New Hotel</h2>
-          <button onClick={onClose} className="p-2 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-emerald-100 bg-emerald-50/30">
+          <div>
+            <h2 className="text-xl font-serif text-slate-900 font-medium">Onboard New Hotel</h2>
+            <span className="text-[10px] font-mono text-emerald-700 uppercase tracking-wider font-semibold">Tenant Setup Wizard</span>
+          </div>
+          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -285,24 +288,24 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
 
           {submitSuccess ? (
             <div className="py-16 flex flex-col items-center text-center">
-              <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mb-4">
-                <Check className="w-8 h-8 text-emerald-600" />
+              <div className="w-16 h-16 bg-emerald-50 border border-emerald-200 rounded-full flex items-center justify-center mb-4 text-emerald-700">
+                <Check className="w-8 h-8 stroke-[3]" />
               </div>
-              <h3 className="text-2xl font-serif text-stone-900 mb-2">Hotel Onboarded Successfully</h3>
-              <p className="text-stone-500">Redirecting to dashboard...</p>
+              <h3 className="text-2xl font-serif text-slate-900 mb-2 font-normal">Hotel Onboarded Successfully</h3>
+              <p className="text-slate-500 text-xs">Redirecting to platform dashboard...</p>
             </div>
           ) : (
             <div className="max-w-md mx-auto">
               {submitError && (
-                <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-800 flex items-start">
-                  <AlertCircle className="w-5 h-5 mr-2 shrink-0 mt-0.5" />
+                <div className="mb-6 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-start">
+                  <AlertCircle className="w-4 h-4 mr-2 shrink-0 mt-0.5" />
                   <span>{submitError}</span>
                 </div>
               )}
 
               {currentStep === 0 && (
                 <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                  <h3 className="text-lg font-serif text-stone-900 mb-6">Hotel Identity</h3>
+                  <h3 className="text-lg font-serif text-slate-900 mb-6 font-normal">Hotel Identity</h3>
                   {renderField('Hotel Name *', 'name', 'text', undefined, 'Grand Plaza Hotel')}
                   {renderField('Property Type', 'propertyType', 'text', PROPERTY_TYPES)}
                   {renderField('Short Description', 'description', 'textarea', undefined, 'Briefly describe this property...')}
@@ -311,7 +314,7 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
 
               {currentStep === 1 && (
                 <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                  <h3 className="text-lg font-serif text-stone-900 mb-6">Contact & Location</h3>
+                  <h3 className="text-lg font-serif text-slate-900 mb-6 font-normal">Contact & Location</h3>
                   {renderField('Contact Email *', 'contactEmail', 'email', undefined, 'hello@grandplaza.com')}
                   {renderField('Contact Phone', 'contactPhone', 'text', undefined, '+92 42 31234567')}
                   <div className="grid grid-cols-2 gap-4">
@@ -324,7 +327,7 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
 
               {currentStep === 2 && (
                 <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                  <h3 className="text-lg font-serif text-stone-900 mb-6">Administrator Account</h3>
+                  <h3 className="text-lg font-serif text-slate-900 mb-6 font-normal">Administrator Account</h3>
                   {renderField('Admin Full Name *', 'adminFullName', 'text', undefined, 'John Doe')}
                   {renderField('Admin Email *', 'adminEmail', 'email', undefined, 'john@grandplaza.com')}
                   {renderField('Password *', 'adminPassword', 'password')}
@@ -334,34 +337,34 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
 
               {currentStep === 3 && (
                 <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                  <h3 className="text-lg font-serif text-stone-900 mb-6">Review & Confirm</h3>
+                  <h3 className="text-lg font-serif text-slate-900 mb-6 font-normal">Review & Confirm</h3>
                   
-                  <div className="space-y-6">
-                    <div className="p-4 bg-[#FAFAF9] border border-stone-200 rounded-xl relative">
-                      <button onClick={() => setCurrentStep(0)} className="absolute top-4 right-4 text-[10px] font-mono uppercase tracking-wider text-stone-500 hover:text-stone-900 underline">Edit</button>
-                      <h4 className="text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-3">Hotel Identity</h4>
+                  <div className="space-y-4">
+                    <div className="p-4 bg-emerald-50/20 border border-emerald-100 rounded-2xl relative">
+                      <button onClick={() => setCurrentStep(0)} className="absolute top-4 right-4 text-[10px] font-mono uppercase tracking-wider text-emerald-700 hover:text-emerald-900 font-semibold underline cursor-pointer">Edit</button>
+                      <h4 className="text-[10px] font-mono uppercase tracking-wider text-emerald-800 font-bold mb-2">Hotel Identity</h4>
                       <div className="space-y-1">
-                        <p className="text-sm text-stone-900 font-medium">{formData.name}</p>
-                        <p className="text-xs text-stone-500">/{getSlugPreview(formData.name)} • {formData.propertyType}</p>
-                        {formData.description && <p className="text-xs text-stone-500 mt-2">{formData.description}</p>}
+                        <p className="text-sm text-slate-900 font-semibold">{formData.name}</p>
+                        <p className="text-xs text-emerald-700 font-mono">/{getSlugPreview(formData.name)} • {formData.propertyType}</p>
+                        {formData.description && <p className="text-xs text-slate-500 mt-2">{formData.description}</p>}
                       </div>
                     </div>
 
-                    <div className="p-4 bg-[#FAFAF9] border border-stone-200 rounded-xl relative">
-                      <button onClick={() => setCurrentStep(1)} className="absolute top-4 right-4 text-[10px] font-mono uppercase tracking-wider text-stone-500 hover:text-stone-900 underline">Edit</button>
-                      <h4 className="text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-3">Contact & Location</h4>
-                      <div className="space-y-1 text-sm text-stone-900">
-                        <p>{formData.contactEmail} {formData.contactPhone && `• ${formData.contactPhone}`}</p>
-                        <p className="text-xs text-stone-500">{formData.country} • {formData.currency} • {formData.timezone}</p>
+                    <div className="p-4 bg-emerald-50/20 border border-emerald-100 rounded-2xl relative">
+                      <button onClick={() => setCurrentStep(1)} className="absolute top-4 right-4 text-[10px] font-mono uppercase tracking-wider text-emerald-700 hover:text-emerald-900 font-semibold underline cursor-pointer">Edit</button>
+                      <h4 className="text-[10px] font-mono uppercase tracking-wider text-emerald-800 font-bold mb-2">Contact & Location</h4>
+                      <div className="space-y-1 text-sm text-slate-900">
+                        <p className="font-medium">{formData.contactEmail} {formData.contactPhone && `• ${formData.contactPhone}`}</p>
+                        <p className="text-xs text-slate-500">{formData.country} • {formData.currency} • {formData.timezone}</p>
                       </div>
                     </div>
 
-                    <div className="p-4 bg-[#FAFAF9] border border-stone-200 rounded-xl relative">
-                      <button onClick={() => setCurrentStep(2)} className="absolute top-4 right-4 text-[10px] font-mono uppercase tracking-wider text-stone-500 hover:text-stone-900 underline">Edit</button>
-                      <h4 className="text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-3">Administrator</h4>
-                      <div className="space-y-1 text-sm text-stone-900">
-                        <p className="font-medium">{formData.adminFullName}</p>
-                        <p className="text-xs text-stone-500">{formData.adminEmail}</p>
+                    <div className="p-4 bg-emerald-50/20 border border-emerald-100 rounded-2xl relative">
+                      <button onClick={() => setCurrentStep(2)} className="absolute top-4 right-4 text-[10px] font-mono uppercase tracking-wider text-emerald-700 hover:text-emerald-900 font-semibold underline cursor-pointer">Edit</button>
+                      <h4 className="text-[10px] font-mono uppercase tracking-wider text-emerald-800 font-bold mb-2">Administrator</h4>
+                      <div className="space-y-1 text-sm text-slate-900">
+                        <p className="font-semibold">{formData.adminFullName}</p>
+                        <p className="text-xs text-emerald-700 font-mono">{formData.adminEmail}</p>
                       </div>
                     </div>
                   </div>
@@ -373,23 +376,23 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
 
         {/* Footer */}
         {!submitSuccess && (
-          <div className="px-8 py-5 border-t border-stone-100 bg-[#FAFAF9] flex items-center justify-between">
+          <div className="px-8 py-4 border-t border-emerald-100 bg-emerald-50/30 flex items-center justify-between">
             {currentStep > 0 ? (
               <button
                 onClick={handleBack}
                 disabled={isSubmitting}
-                className="px-5 py-2 text-sm font-medium text-stone-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-stone-200 shadow-xs disabled:opacity-50"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-xs disabled:opacity-50 cursor-pointer"
               >
                 Back
               </button>
             ) : (
-              <div></div> // Placeholder to keep alignment
+              <div></div>
             )}
             
             {currentStep < 3 ? (
               <button
                 onClick={handleNext}
-                className="px-5 py-2 text-sm font-medium text-white bg-stone-900 rounded-lg hover:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:ring-offset-2 shadow-xs transition-colors"
+                className="px-5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm shadow-emerald-900/10 transition-all cursor-pointer active:scale-95"
               >
                 Continue
               </button>
@@ -397,7 +400,7 @@ export const OnboardWizard: React.FC<OnboardWizardProps> = ({ isOpen, onClose, o
               <button
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="px-6 py-2 text-sm font-medium text-white bg-stone-900 rounded-lg hover:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:ring-offset-2 shadow-xs flex items-center transition-colors disabled:opacity-70"
+                className="px-6 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm shadow-emerald-900/10 flex items-center transition-all disabled:opacity-70 cursor-pointer active:scale-95"
               >
                 {isSubmitting ? (
                   <>
