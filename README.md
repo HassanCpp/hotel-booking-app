@@ -40,16 +40,24 @@ The interface departs from generic SaaS clichés (no neon gradients, glassmorphi
 ### 3. Faceted Search Results (`SearchResultsPage.tsx` — `/search`)
 * Multi-parameter URL search synchronization (`city`, `checkIn`, `checkOut`, `adults`, `category`).
 * Filter sidebar with live price range slider, star rating filters, property types, and hotel amenities.
+* Automatic exclusion of hotels with zero availability on searched stay dates.
 * Sort dropdown: `Featured`, `Price: Low to High`, `Price: High to Low`, `Highest Rated`.
 
 ### 4. Luxury Property Detail Page (`PropertyDetailPage.tsx` — `/properties/:slug`)
 * **5-Photo Bento Box Gallery:** High-res editorial photo layout with full gallery view modal.
-* **Property Highlights & Amenities:** Organized room features, dining, wellness, and 24/7 concierge offerings.
-* **Room Availability Selector:** Shows real-time available room types for selected dates, capacity chips, bedding arrangements, and live calculated pricing.
-* **Operating House Policies:** Clear disclosure of check-in/out times, cancellation terms, pet policies, and smoking rules.
+* **Search Context Retention:** Seamlessly inherits check-in/out dates, guest counts, and room type selections from search queries.
+* **Interactive Availability & Booked Dates Calendar (`AvailabilityCalendarWidget.tsx`):**
+  * 2-month side-by-side interactive calendar with smooth month navigation.
+  * Real-time booked dates visualization in soft rose with strikethrough styling and red indicator dots.
+  * Live "Currently Reserved Dates" lock badge displaying occupied spans (e.g. `🔒 2026-10-15 → 2026-11-18 (1 / 1 units reserved)`).
+  * Click-to-select range validation that blocks span selections across already-booked nights.
+* **Live Room Status & Disabled States:**
+  * Room cards display live `● Sold Out for Selected Dates` badges when occupied.
+  * Sticky reservation sidebar displays red alert banner and disables the primary button to `Sold Out for Selected Dates`.
 * **Airbnb 6-Category Rating Breakdown:** Verified breakdown of Cleanliness, Accuracy, Check-in, Communication, Location, and Value.
 
 ### 5. Multi-Step Checkout Page (`CheckoutPage.tsx` — `/checkout`)
+* **Checkout Safety Shield:** Prominent warning banner and disabled submission button when rooms are unavailable for selected dates, with direct link back to hotel page to select open dates.
 * **Price Transparency:** Itemized room rates, occupancy surcharges, regional taxes (16%), and optional luxury add-ons (Airport Chauffeur, Breakfast Buffet, Spa Passes).
 * **Promo Code Engine:** Live redemption against `/api/v1/marketplace/promo/validate` with immediate discount reflection.
 * **Idempotency Safeguard:** Generates a unique submission key to eliminate double charges and duplicate bookings.
@@ -64,6 +72,7 @@ The interface departs from generic SaaS clichés (no neon gradients, glassmorphi
 * **Dual-Layer Persistence:**
   * Anonymous visitors: saved locally in `localStorage` across browser reloads.
   * Authenticated guests: automatically synchronized with MongoDB backend endpoints (`/api/v1/guest/saved-properties`).
+* **Null-Safety Guard:** Immune to unhandled exceptions if a saved hotel is unpublished or archived.
 * **Optimistic Toggling:** Immediate heart animation and instant removal when un-hearting items on the wishlist page.
 * **Luxury Empty State:** Custom editorial message with "Explore Properties" CTA when no stays are saved.
 

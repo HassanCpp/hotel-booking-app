@@ -104,6 +104,11 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
 
+    if (!isRoomAvailable) {
+      setError(`Notice: This room is currently sold out for ${checkIn} to ${checkOut}. Please return to the hotel page to pick available dates.`);
+      return;
+    }
+
     if (!phone.trim() || !nationality.trim()) {
       setError('Please provide your phone number and nationality for hotel check-in compliance.');
       return;
@@ -227,7 +232,29 @@ export const CheckoutPage: React.FC = () => {
         </div>
       </div>
 
-      {error && (
+      {!isRoomAvailable && (
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 text-rose-600" />
+            <div>
+              <p className="font-semibold text-rose-900 text-sm">Room Unavailable for Selected Dates</p>
+              <p className="text-[11px] text-rose-700 mt-0.5">
+                This room is already reserved from <span className="font-semibold">{checkIn}</span> to <span className="font-semibold">{checkOut}</span>. Please choose open dates from the availability calendar.
+              </p>
+            </div>
+          </div>
+          {property?.slug && (
+            <Link
+              to={`/properties/${property.slug}`}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold text-xs shrink-0 text-center transition-colors shadow-xs"
+            >
+              Select Open Dates
+            </Link>
+          )}
+        </div>
+      )}
+
+      {error && isRoomAvailable && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-center gap-2.5">
           <AlertCircle className="w-5 h-5 shrink-0 text-rose-600" />
           <span>{error}</span>

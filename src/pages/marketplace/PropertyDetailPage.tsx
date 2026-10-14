@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AuthModal } from '../../components/marketplace/AuthModal';
 import { PhotoGalleryModal } from '../../components/marketplace/PhotoGalleryModal';
+import { AvailabilityCalendarWidget } from '../../components/marketplace/AvailabilityCalendarWidget';
 import { formatImageUrl } from '../../components/common/ImageUploader';
 import {
   Star,
@@ -19,6 +20,7 @@ import {
   Bed,
   Minus,
   Plus,
+  AlertCircle,
 } from 'lucide-react';
 
 interface RoomTypeOption {
@@ -33,7 +35,18 @@ interface RoomTypeOption {
   mealPlan?: string;
   basePricePerNight: number;
   effectivePrice?: number;
+  totalUnits?: number;
   availableUnits: number;
+  pricing?: {
+    ratePerNight: number;
+    totalAmount: number;
+    currency: string;
+  };
+  availability?: {
+    isAvailable: boolean;
+    availableUnits: number;
+    dates: any[];
+  };
   amenities?: string[];
   images?: string[];
 }
@@ -66,6 +79,7 @@ interface ReviewItem {
 
 export const PropertyDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -80,16 +94,22 @@ export const PropertyDetailPage: React.FC = () => {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
 
-  // Reservation Form State
+  // Reservation Form State (retains searched dates & occupancy from marketplace)
   const [checkIn, setCheckIn] = useState<string>(
-    new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    () => searchParams.get('checkIn') || new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   );
   const [checkOut, setCheckOut] = useState<string>(
-    new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+    () => searchParams.get('checkOut') || new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
   );
-  const [selectedRoomId, setSelectedRoomId] = useState<string>('');
-  const [adults, setAdults] = useState<number>(2);
-  const [children, setChildren] = useState<number>(0);
+  const [selectedRoomId, setSelectedRoomId] = useState<string>(
+    () => searchParams.get('roomTypeId') || ''
+  );
+  const [adults, setAdults] = useState<number>(
+    () => Number(searchParams.get('adults')) || 2
+  );
+  const [children, setChildren] = useState<number>(
+    () => Number(searchParams.get('children')) || 0
+  );
   const [promoCodeInput, setPromoCodeInput] = useState<string>('');
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -99,26 +119,19 @@ export const PropertyDetailPage: React.FC = () => {
   const checkOutDate = new Date(checkOut);
   const nights = Math.max(1, Math.round((checkOutDate.getTime() - checkInDate.getTime()) / 86400000));
 
+  // 1. Initial property and reviews load
   useEffect(() => {
     const fetchPropertyData = async () => {
       setIsLoading(true);
       setError(null);
       try {
-        const [propRes, roomsRes, revRes] = await Promise.all([
+        const [propRes, revRes] = await Promise.all([
           api.get(`/marketplace/properties/${slug}`),
-          api.get(`/marketplace/properties/${slug}/rooms`),
           api.get(`/marketplace/properties/${slug}/reviews`),
         ]);
 
         const propData = propRes.data.data.property;
         setProperty(propData);
-
-        const roomList = roomsRes.data.data.rooms || [];
-        setRooms(roomList);
-        if (roomList.length > 0) {
-          setSelectedRoomId(roomList[0]._id);
-        }
-
         setReviews(revRes.data.data.reviews || []);
       } catch (err: any) {
         setError(err.response?.data?.message || 'Failed to load property details');
@@ -130,10 +143,35 @@ export const PropertyDetailPage: React.FC = () => {
     fetchPropertyData();
   }, [slug]);
 
+  // 2. Dynamic Room Availability & Rates Fetch on date/occupancy change
+  useEffect(() => {
+    if (!slug) return;
+    const fetchRoomsWithDates = async () => {
+      try {
+        const roomsRes = await api.get(`/marketplace/properties/${slug}/rooms`, {
+          params: { checkIn, checkOut, adults, children },
+        });
+        const roomList = roomsRes.data.data.rooms || [];
+        setRooms(roomList);
+        if (roomList.length > 0 && !selectedRoomId) {
+          setSelectedRoomId(roomList[0]._id);
+        }
+      } catch (err) {
+        console.warn('Failed to fetch rooms with dates:', err);
+      }
+    };
+
+    fetchRoomsWithDates();
+  }, [slug, checkIn, checkOut, adults, children]);
+
   const selectedRoom = rooms.find((r) => r._id === selectedRoomId) || rooms[0];
+  const isSelectedRoomAvailable = selectedRoom
+    ? selectedRoom.availability?.isAvailable !== false &&
+      (selectedRoom.availability?.availableUnits === undefined || selectedRoom.availability?.availableUnits > 0)
+    : true;
 
   // Pricing math
-  const ratePerNight = selectedRoom?.effectivePrice || selectedRoom?.basePricePerNight || 25000;
+  const ratePerNight = selectedRoom?.pricing?.ratePerNight || selectedRoom?.effectivePrice || selectedRoom?.basePricePerNight || 25000;
   const roomTotal = ratePerNight * nights;
   const discount = appliedPromo?.discountAmount || 0;
   const taxableAmount = Math.max(0, roomTotal - discount);
@@ -159,6 +197,10 @@ export const PropertyDetailPage: React.FC = () => {
   };
 
   const handleReserveClick = () => {
+    if (!isSelectedRoomAvailable) {
+      return;
+    }
+
     // 1. Google Auth Gate check: If user not authenticated, open Google sign-in modal
     if (!user) {
       setIsAuthModalOpen(true);
@@ -414,23 +456,41 @@ export const PropertyDetailPage: React.FC = () => {
             <div className="space-y-3">
               {rooms.map((room) => {
                 const isSelected = selectedRoomId === room._id;
-                const price = room.effectivePrice || room.basePricePerNight;
+                const isAvailable = room.availability?.isAvailable !== false &&
+                  (room.availability?.availableUnits === undefined || room.availability?.availableUnits > 0);
+                const availableUnits = room.availability?.availableUnits ?? room.totalUnits ?? 1;
+                const price = room.pricing?.ratePerNight || room.effectivePrice || room.basePricePerNight;
                 return (
                   <div
                     key={room._id}
                     onClick={() => setSelectedRoomId(room._id)}
                     className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                      isSelected
+                      !isAvailable
+                        ? 'border-rose-200 bg-rose-50/20 opacity-80'
+                        : isSelected
                         ? 'border-emerald-800 bg-emerald-50/40 shadow-xs'
                         : 'border-slate-200 bg-white hover:border-emerald-200'
                     }`}
                   >
                     <div className="space-y-1.5 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-slate-900">{room.name}</span>
                         <span className="px-2 py-0.5 rounded text-[9px] font-mono uppercase bg-slate-100 text-slate-700">
                           {room.category}
                         </span>
+                        {!isAvailable ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">
+                            ● Sold Out for Selected Dates
+                          </span>
+                        ) : availableUnits <= 2 ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                            Only {availableUnits} unit{availableUnits > 1 ? 's' : ''} left!
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800">
+                            ● Available ({availableUnits} units)
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -474,18 +534,35 @@ export const PropertyDetailPage: React.FC = () => {
                           setSelectedRoomId(room._id);
                         }}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                          isSelected
+                          !isAvailable
+                            ? 'bg-rose-100 text-rose-700'
+                            : isSelected
                             ? 'bg-emerald-800 text-white shadow-xs'
                             : 'bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900'
                         }`}
                       >
-                        {isSelected ? 'Selected' : 'Select'}
+                        {!isAvailable ? (isSelected ? 'Sold Out' : 'Sold Out') : isSelected ? 'Selected' : 'Select'}
                       </button>
                     </div>
                   </div>
                 );
               })}
             </div>
+          </div>
+
+          {/* Room Availability & Booked Dates Calendar Widget */}
+          <div className="pb-6 border-b border-slate-200">
+            <AvailabilityCalendarWidget
+              slug={slug!}
+              roomTypeId={selectedRoomId}
+              roomName={selectedRoom?.name}
+              checkIn={checkIn}
+              checkOut={checkOut}
+              onSelectDates={(newIn, newOut) => {
+                setCheckIn(newIn);
+                setCheckOut(newOut);
+              }}
+            />
           </div>
 
           {/* Amenities Grid */}
@@ -762,13 +839,31 @@ export const PropertyDetailPage: React.FC = () => {
               )}
             </div>
 
+            {/* Sold Out Alert Banner */}
+            {!isSelectedRoomAvailable && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>Room Unavailable for Selected Dates</span>
+                </div>
+                <p className="text-[11px] text-rose-700 leading-relaxed">
+                  This room is already reserved between <span className="font-semibold">{checkIn}</span> and <span className="font-semibold">{checkOut}</span>. Please choose open dates on the calendar or select another room.
+                </p>
+              </div>
+            )}
+
             {/* Primary Action Button: "Reserve" */}
             <button
               type="button"
+              disabled={!isSelectedRoomAvailable}
               onClick={handleReserveClick}
-              className="w-full py-3.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-2xl text-sm font-semibold tracking-wide shadow-md shadow-emerald-900/25 transition-all cursor-pointer active:scale-98"
+              className={`w-full py-3.5 rounded-2xl text-sm font-semibold tracking-wide transition-all ${
+                !isSelectedRoomAvailable
+                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                  : 'bg-emerald-800 hover:bg-emerald-900 text-white shadow-md shadow-emerald-900/25 cursor-pointer active:scale-98'
+              }`}
             >
-              Reserve
+              {!isSelectedRoomAvailable ? 'Sold Out for Selected Dates' : 'Reserve'}
             </button>
 
             <p className="text-center text-[11px] text-slate-400">

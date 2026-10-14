@@ -54,8 +54,8 @@ export const WishlistPage: React.FC = () => {
     };
   }, [user]);
 
-  // Derive displayed properties optimistically based on savedIds
-  const displayedProperties = properties.filter((p) => savedIds.has(p._id));
+  // Derive displayed properties optimistically based on savedIds (safeguard against nulls)
+  const displayedProperties = properties.filter((p) => p && p._id && savedIds.has(p._id));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
