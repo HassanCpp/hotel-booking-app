@@ -8,10 +8,12 @@ export interface MarketplacePropertyCardItem {
   _id: string;
   name: string;
   slug: string;
+  description?: string;
   propertyType?: string;
   starRating?: number;
   coverImage?: string;
   gallery?: string[];
+  amenities?: string[];
   address: {
     city: string;
     country: string;

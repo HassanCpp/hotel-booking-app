@@ -327,6 +327,9 @@ export const PortalDashboard: React.FC = () => {
                     <option value="RESORT">Resort</option>
                     <option value="BOUTIQUE">Boutique Hotel</option>
                     <option value="APARTMENT">Serviced Apartment</option>
+                    <option value="VILLA">Luxury Villa</option>
+                    <option value="LODGE">Alpine Lodge</option>
+                    <option value="GLAMPING">Glamping Dome</option>
                   </select>
                 </div>
 

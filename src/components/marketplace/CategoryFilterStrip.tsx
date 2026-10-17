@@ -8,6 +8,8 @@ import {
   Waves,
   Sparkles,
   Users,
+  Home,
+  Tent,
 } from 'lucide-react';
 
 interface CategoryFilterStripProps {
@@ -19,9 +21,11 @@ const CATEGORIES = [
   { id: 'ALL', name: 'All Stays', icon: Compass },
   { id: 'BOUTIQUE', name: 'Boutique', icon: Sparkles },
   { id: 'LUXURY', name: 'Luxury Suite', icon: Crown },
-  { id: 'CITY_CENTER', name: 'City Center', icon: Building },
-  { id: 'MOUNTAIN', name: 'Mountain View', icon: Mountain },
+  { id: 'VILLA', name: 'Villas & Penthouses', icon: Home },
   { id: 'RESORT', name: 'Resort & Spa', icon: Palmtree },
+  { id: 'MOUNTAIN', name: 'Mountain & Valley', icon: Mountain },
+  { id: 'GLAMPING', name: 'Domes & Lodges', icon: Tent },
+  { id: 'CITY_CENTER', name: 'Metropolitan', icon: Building },
   { id: 'POOL', name: 'Poolside', icon: Waves },
   { id: 'FAMILY', name: 'Family Friendly', icon: Users },
 ];

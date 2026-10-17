@@ -16,7 +16,7 @@ const STEPS = [
 ];
 
 const COUNTRIES = [
-  'Pakistan', 'UAE', 'Saudi Arabia', 'Qatar', 'Bahrain', 'Oman', 'Kuwait', 'Turkey', 'UK', 'USA', 'Canada', 'Other'
+  'Pakistan', 'UAE', 'Saudi Arabia', 'Qatar', 'Bahrain', 'Oman', 'Kuwait', 'Turkey', 'UK', 'USA', 'Canada', 'Indonesia', 'Japan', 'Greece', 'Other'
 ];
 
 const CURRENCIES = [
@@ -24,11 +24,11 @@ const CURRENCIES = [
 ];
 
 const TIMEZONES = [
-  'Asia/Karachi', 'Asia/Dubai', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Kuwait', 'Europe/Istanbul', 'Europe/London', 'America/New_York', 'America/Toronto', 'Europe/Paris'
+  'Asia/Karachi', 'Asia/Dubai', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Kuwait', 'Europe/Istanbul', 'Europe/London', 'America/New_York', 'America/Toronto', 'Europe/Paris', 'Asia/Tokyo', 'Asia/Makassar', 'Europe/Athens'
 ];
 
 const PROPERTY_TYPES = [
-  'HOTEL', 'RESORT', 'BOUTIQUE', 'APARTMENT'
+  'HOTEL', 'RESORT', 'BOUTIQUE', 'APARTMENT', 'VILLA', 'LODGE', 'GLAMPING'
 ];
 
 const getSlugPreview = (name: string) => {

@@ -62,7 +62,24 @@ export const HomePage: React.FC = () => {
   const filteredProperties = properties.filter((p) => {
     if (selectedCategory === 'ALL') return true;
     if (selectedCategory === 'BOUTIQUE') return p.propertyType === 'BOUTIQUE';
-    if (selectedCategory === 'LUXURY') return (p.starRating || 0) >= 4;
+    if (selectedCategory === 'LUXURY') return (p.starRating || 0) >= 5 || (p.averageRating || 0) >= 4.8;
+    if (selectedCategory === 'VILLA') return p.propertyType === 'VILLA' || p.propertyType === 'APARTMENT';
+    if (selectedCategory === 'RESORT') return p.propertyType === 'RESORT';
+    if (selectedCategory === 'GLAMPING') return p.propertyType === 'GLAMPING' || p.propertyType === 'LODGE';
+    if (selectedCategory === 'MOUNTAIN') {
+      const text = `${p.name} ${p.description} ${p.address?.city || ''}`.toLowerCase();
+      return /mountain|valley|hunza|skardu|murree|alula|al ula|ridge|chalet|alpine|hill/i.test(text);
+    }
+    if (selectedCategory === 'CITY_CENTER') {
+      const city = p.address?.city?.toLowerCase() || '';
+      return ['lahore', 'karachi', 'islamabad', 'dubai', 'london', 'paris', 'tokyo', 'new york', 'riyadh', 'istanbul'].some(c => city.includes(c));
+    }
+    if (selectedCategory === 'POOL') {
+      return p.amenities?.some((a: string) => /pool|jacuzzi|swim|beach/i.test(a));
+    }
+    if (selectedCategory === 'FAMILY') {
+      return (p.starRating || 0) >= 4;
+    }
     return true;
   });
 
