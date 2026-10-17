@@ -35,7 +35,7 @@ export const CategoryFilterStrip: React.FC<CategoryFilterStripProps> = ({
   onSelectCategory,
 }) => {
   return (
-    <div className="w-full border-b border-emerald-100/70 bg-white sticky top-16 z-20 shadow-xs">
+    <div className="w-full border-b border-emerald-100/70 bg-white sticky top-20 z-30 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-start md:justify-center gap-6 overflow-x-auto py-3 no-scrollbar scroll-smooth">
           {CATEGORIES.map((cat) => {

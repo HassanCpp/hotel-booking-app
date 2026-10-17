@@ -34,7 +34,7 @@ export const MarketplaceLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F6F9F6] flex flex-col text-slate-800 font-sans selection:bg-emerald-100 selection:text-emerald-900">
       {/* 1. Global Floating Header */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100/70 shadow-xs">
+      <header className="sticky top-0 z-40 bg-white border-b border-emerald-100/70 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           {/* Brand Logo & Crest (Left balanced column) */}
           <div className="flex-1 flex items-center justify-start min-w-0">

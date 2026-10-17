@@ -192,7 +192,7 @@ export const HomePage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
               {featuredProperties.map((property) => (
                 <div key={property._id} className="relative group">
-                  <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-full bg-slate-900/85 backdrop-blur-md border border-white/20 text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-300 shadow-sm flex items-center gap-1">
+                  <div className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-slate-900/85 backdrop-blur-md border border-white/20 text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-300 shadow-sm flex items-center gap-1">
                     <Sparkles className="w-3 h-3 text-amber-300" />
                     <span>Featured Stay</span>
                   </div>

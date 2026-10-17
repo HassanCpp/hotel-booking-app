@@ -182,7 +182,7 @@ export const SearchPill: React.FC<SearchPillProps> = ({ initialExpanded = false 
 
           {/* Popover Dropdown Panels */}
           {activePanel === 'city' && (
-            <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-emerald-100 p-4 shadow-xl z-30">
+            <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-emerald-100 p-4 shadow-xl z-50">
               <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block mb-2.5">
                 Popular Destinations
               </span>
@@ -214,7 +214,7 @@ export const SearchPill: React.FC<SearchPillProps> = ({ initialExpanded = false 
           )}
 
           {activePanel === 'dates' && (
-            <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-emerald-100 p-4 shadow-xl z-30">
+            <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-emerald-100 p-4 shadow-xl z-50">
               <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block mb-3">
                 Select Stay Dates
               </span>
@@ -247,7 +247,7 @@ export const SearchPill: React.FC<SearchPillProps> = ({ initialExpanded = false 
           )}
 
           {activePanel === 'guests' && (
-            <div className="absolute right-0 sm:w-80 top-full mt-2 bg-white rounded-2xl border border-emerald-100 p-5 shadow-xl z-30 space-y-4">
+            <div className="absolute right-0 sm:w-80 top-full mt-2 bg-white rounded-2xl border border-emerald-100 p-5 shadow-xl z-50 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                   <span className="text-xs font-semibold text-slate-900 block">Adults</span>
