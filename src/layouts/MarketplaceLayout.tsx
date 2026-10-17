@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { SearchPill } from '../components/marketplace/SearchPill';
 import { AuthModal } from '../components/marketplace/AuthModal';
+import { MarketplaceFooter } from '../components/marketplace/MarketplaceFooter';
 import {
   Building2,
   Menu,
@@ -11,9 +12,6 @@ import {
   CalendarDays,
   Heart,
   LogOut,
-  ShieldCheck,
-  Award,
-  Clock,
   ArrowUpRight,
 } from 'lucide-react';
 
@@ -196,63 +194,7 @@ export const MarketplaceLayout: React.FC = () => {
       </main>
 
       {/* 3. Luxury Editorial Marketplace Footer */}
-      <footer className="bg-white border-t border-emerald-100/70 mt-16">
-        {/* Value Proposition Bar */}
-        <div className="border-b border-emerald-100/50 py-8 bg-[#FBFDFB]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-200">
-                <ShieldCheck className="w-5 h-5 text-emerald-700" />
-              </div>
-              <div>
-                <h4 className="text-xs font-semibold text-slate-900">100% Verified Guest Reviews</h4>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                  Only travelers who have checked out can submit ratings across the 6 hospitality categories.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-200">
-                <Award className="w-5 h-5 text-emerald-700" />
-              </div>
-              <div>
-                <h4 className="text-xs font-semibold text-slate-900">Direct Hotel Rates & Promos</h4>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                  Book directly with verified properties without middleman markups or hidden fees.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-200">
-                <Clock className="w-5 h-5 text-emerald-700" />
-              </div>
-              <div>
-                <h4 className="text-xs font-semibold text-slate-900">Front Desk Confirmation Gate</h4>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                  Hotel managers approve each booking to guarantee room readiness before release.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer Links & Copyright */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <span className="font-serif font-medium text-slate-700">Hotel AI</span>
-            <span>· © {new Date().getFullYear()} Hotel AI Operating Platform. All rights reserved.</span>
-          </div>
-
-          <div className="flex items-center gap-6">
-            <span className="hover:text-emerald-800 cursor-pointer">Privacy</span>
-            <span className="hover:text-emerald-800 cursor-pointer">Terms</span>
-            <span className="hover:text-emerald-800 cursor-pointer">Destinations</span>
-            <span className="hover:text-emerald-800 cursor-pointer">Hotel Operations</span>
-          </div>
-        </div>
-      </footer>
+      <MarketplaceFooter />
 
       {/* Global Auth Gate Modal */}
       <AuthModal

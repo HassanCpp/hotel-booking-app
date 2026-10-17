@@ -8,6 +8,7 @@ import { SlidersHorizontal, MapPin } from 'lucide-react';
 export const SearchResultsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const city = searchParams.get('city') || '';
+  const propertyType = searchParams.get('propertyType') || '';
   const checkIn = searchParams.get('checkIn') || '';
   const checkOut = searchParams.get('checkOut') || '';
   const adults = searchParams.get('adults') || '2';
@@ -28,6 +29,7 @@ export const SearchResultsPage: React.FC = () => {
     try {
       const params = new URLSearchParams();
       if (city) params.set('city', city);
+      if (propertyType) params.set('propertyType', propertyType);
       if (checkIn) params.set('checkIn', checkIn);
       if (checkOut) params.set('checkOut', checkOut);
       if (adults) params.set('adults', adults);
@@ -39,7 +41,7 @@ export const SearchResultsPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [city, checkIn, checkOut, adults]);
+  }, [city, propertyType, checkIn, checkOut, adults]);
 
   useEffect(() => {
     fetchSearchResults();
@@ -68,7 +70,11 @@ export const SearchResultsPage: React.FC = () => {
             SEARCH RESULTS
           </span>
           <h1 className="text-2xl font-serif text-slate-900 font-medium mt-0.5">
-            {city ? `Stays in ${city}` : 'All Luxury Properties'}
+            {city
+              ? `Stays in ${city}`
+              : propertyType
+              ? `${propertyType.charAt(0) + propertyType.slice(1).toLowerCase()} Collection`
+              : 'All Luxury Properties'}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             {filteredAndSorted.length} propert{filteredAndSorted.length === 1 ? 'y' : 'ies'} found
