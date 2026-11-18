@@ -1,7 +1,8 @@
 import React from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Building, BedDouble, CalendarDays, Settings, Percent, Tag, Star } from 'lucide-react';
+import { LogOut, Building, BedDouble, CalendarDays, Settings, Percent, Tag, Star, Bot, ShieldCheck, Radio } from 'lucide-react';
+import { FloatingChatbotWidget } from '../components/marketplace/FloatingChatbotWidget';
 
 export const PortalLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -13,6 +14,8 @@ export const PortalLayout: React.FC = () => {
     navigate('/login');
   };
 
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+
   const navLinks = [
     { name: 'Overview', path: '/portal', icon: Building },
     { name: 'Reservations', path: '/portal/reservations', icon: CalendarDays },
@@ -20,6 +23,17 @@ export const PortalLayout: React.FC = () => {
     { name: 'Rate Plans', path: '/portal/rate-plans', icon: Percent },
     { name: 'Promo Codes', path: '/portal/promo-codes', icon: Tag },
     { name: 'Guest Reviews', path: '/portal/reviews', icon: Star },
+    { name: 'AI Knowledge Base', path: '/portal/knowledge', icon: Bot },
+    ...(isSuperAdmin
+      ? [
+          {
+            name: 'AI Surveillance & Audit',
+            path: '/admin/ai-governance',
+            icon: Radio,
+            isSurveillance: true,
+          },
+        ]
+      : []),
     { name: 'Settings', path: '/portal/settings', icon: Settings },
   ];
 
@@ -50,6 +64,16 @@ export const PortalLayout: React.FC = () => {
 
         {/* Right User & Logout */}
         <div className="flex items-center gap-4">
+          {isSuperAdmin && (
+            <Link
+              to="/admin/ai-governance"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-200" />
+              <span>Super Admin Console</span>
+            </Link>
+          )}
+
           <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
             <div className="text-right hidden sm:block">
               <span className="text-xs font-semibold text-slate-900 block">{user?.fullName}</span>
@@ -76,6 +100,7 @@ export const PortalLayout: React.FC = () => {
         {navLinks.map((item) => {
           const isActive = location.pathname === item.path;
           const Icon = item.icon;
+          const isSurveillance = (item as any).isSurveillance;
           return (
             <Link
               key={item.name}
@@ -83,10 +108,12 @@ export const PortalLayout: React.FC = () => {
               className={`px-3.5 py-1.5 rounded-xl transition-all flex items-center gap-1.5 text-xs ${
                 isActive
                   ? 'bg-emerald-800 text-white font-semibold shadow-xs shadow-emerald-900/20'
+                  : isSurveillance
+                  ? 'bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200/80 hover:bg-emerald-100'
                   : 'text-slate-600 hover:text-emerald-800 hover:bg-emerald-50/50'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : isSurveillance ? 'text-emerald-700 animate-pulse' : 'text-slate-400'}`} />
               <span>{item.name}</span>
             </Link>
           );
@@ -102,6 +129,9 @@ export const PortalLayout: React.FC = () => {
       <footer className="border-t border-emerald-100/60 bg-white py-4 px-6 text-center text-[11px] text-slate-400">
         {user?.hotelAccountName} — Hotel Operations Workspace
       </footer>
+
+      {/* Floating AI Concierge Chatbot Widget */}
+      <FloatingChatbotWidget />
     </div>
   );
 };

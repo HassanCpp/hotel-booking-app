@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { AuthModal } from '../../components/marketplace/AuthModal';
 import { PhotoGalleryModal } from '../../components/marketplace/PhotoGalleryModal';
 import { AvailabilityCalendarWidget } from '../../components/marketplace/AvailabilityCalendarWidget';
+import { PropertyConciergeWidget } from '../../components/marketplace/PropertyConciergeWidget';
 import { formatImageUrl } from '../../components/common/ImageUploader';
 import {
   Star,
@@ -585,6 +586,11 @@ export const PropertyDetailPage: React.FC = () => {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* 3.5 AI Property Concierge */}
+          <div id="concierge-section" className="space-y-4 pb-6 border-b border-slate-200">
+            <PropertyConciergeWidget propertyId={property._id} propertyName={property.name} />
           </div>
 
           {/* 4. Airbnb 6-Category Reviews Section */}

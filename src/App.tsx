@@ -7,6 +7,7 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { AdminLayout } from './layouts/AdminLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { HotelDetailPage } from './pages/admin/HotelDetailPage';
+import { AiGovernancePage } from './pages/admin/AiGovernancePage';
 
 // Hotel Operations Portal Layout & Pages
 import { PortalLayout } from './layouts/PortalLayout';
@@ -19,6 +20,7 @@ import { AvailabilityCalendarPage } from './pages/portal/AvailabilityCalendarPag
 import { RatePlansPage } from './pages/portal/RatePlansPage';
 import { PromoCodesPage } from './pages/portal/PromoCodesPage';
 import { ReviewsManagementPage } from './pages/portal/ReviewsManagementPage';
+import { KnowledgeBasePage } from './pages/portal/KnowledgeBasePage';
 
 // Public Marketplace & Guest Experience
 import { MarketplaceLayout } from './layouts/MarketplaceLayout';
@@ -62,13 +64,14 @@ export function App() {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="hotels/:hotelId" element={<HotelDetailPage />} />
+            <Route path="ai-governance" element={<AiGovernancePage />} />
           </Route>
 
           {/* Hotel Operations Portal Protected Routes */}
           <Route
             path="/portal"
             element={
-              <ProtectedRoute allowedRoles={['HOTEL_ADMIN', 'HOTEL_STAFF']}>
+              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'HOTEL_ADMIN', 'HOTEL_STAFF']}>
                 <PortalLayout />
               </ProtectedRoute>
             }
@@ -81,6 +84,7 @@ export function App() {
             <Route path="rate-plans" element={<RatePlansPage />} />
             <Route path="promo-codes" element={<PromoCodesPage />} />
             <Route path="reviews" element={<ReviewsManagementPage />} />
+            <Route path="knowledge" element={<KnowledgeBasePage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
 

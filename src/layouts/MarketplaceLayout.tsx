@@ -5,6 +5,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { SearchPill } from '../components/marketplace/SearchPill';
 import { AuthModal } from '../components/marketplace/AuthModal';
 import { MarketplaceFooter } from '../components/marketplace/MarketplaceFooter';
+import { FloatingChatbotWidget } from '../components/marketplace/FloatingChatbotWidget';
 import {
   Building2,
   Menu,
@@ -202,6 +203,9 @@ export const MarketplaceLayout: React.FC = () => {
         onClose={() => setIsAuthModalOpen(false)}
         onSuccess={() => setIsAuthModalOpen(false)}
       />
+
+      {/* Global Floating AI Concierge Chatbot */}
+      <FloatingChatbotWidget />
     </div>
   );
 };
