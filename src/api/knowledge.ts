@@ -232,4 +232,53 @@ export const KnowledgeApi = {
     const res = await api.post(`/marketplace/properties/${propertyId}/ask`, { query, history, sessionId });
     return res.data.data;
   },
+
+  // Unified Platform-Wide Marketplace AI Concierge & Booking Agent
+  async chatWithMarketplace(
+    message: string,
+    history?: Array<{ role: 'user' | 'assistant'; content: string }>,
+    sessionId?: string,
+    propertyId?: string
+  ): Promise<{
+    answer: string;
+    sessionId: string;
+    bookingAction?: {
+      type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+      data?: any;
+    };
+    toolCallsMade: string[];
+    latencyMs: number;
+  }> {
+    const res = await api.post('/marketplace/chat', {
+      message,
+      history,
+      sessionId,
+      propertyId,
+    });
+    return res.data.data;
+  },
+
+  // Autonomous LangGraph AI Booking Concierge
+  async bookWithAgent(
+    propertyId: string,
+    message: string,
+    history?: Array<{ role: 'user' | 'assistant'; content: string }>,
+    sessionId?: string
+  ): Promise<{
+    answer: string;
+    sessionId: string;
+    bookingAction?: {
+      type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+      data?: any;
+    };
+    toolCallsMade: string[];
+    latencyMs: number;
+  }> {
+    const res = await api.post(`/marketplace/properties/${propertyId}/book-agent`, {
+      message,
+      history,
+      sessionId,
+    });
+    return res.data.data;
+  },
 };

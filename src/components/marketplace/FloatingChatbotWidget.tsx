@@ -9,8 +9,9 @@ import {
   RefreshCw,
   Minimize2,
   Maximize2,
+  Building2,
 } from 'lucide-react';
-import { KnowledgeApi, type RagCitation, type RagQueryResponse } from '../../api/knowledge';
+import { KnowledgeApi, type RagCitation } from '../../api/knowledge';
 import { api } from '../../api/client';
 
 interface Message {
@@ -19,6 +20,11 @@ interface Message {
   content: string;
   citations?: RagCitation[];
   confidence?: 'HIGH' | 'MEDIUM' | 'FALLBACK';
+  toolCallsMade?: string[];
+  bookingAction?: {
+    type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+    data?: any;
+  };
   timestamp: Date;
 }
 
@@ -27,15 +33,15 @@ export const FloatingChatbotWidget: React.FC = () => {
   const [isExpanded, setIsExpanded] = useState(false);
   const location = useLocation();
 
-  // Active property context
+  // Active property context (if viewing a specific property page, otherwise platform-wide)
   const [currentProperty, setCurrentProperty] = useState<{ id: string; name: string } | null>(null);
 
   // Persistent surveillance session ID across tab/page reloads
   const [sessionId] = useState<string>(() => {
-    let sid = sessionStorage.getItem('hotel_concierge_session_id');
+    let sid = sessionStorage.getItem('hotel_marketplace_concierge_session_id');
     if (!sid) {
       sid = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-      sessionStorage.setItem('hotel_concierge_session_id', sid);
+      sessionStorage.setItem('hotel_marketplace_concierge_session_id', sid);
     }
     return sid;
   });
@@ -45,7 +51,7 @@ export const FloatingChatbotWidget: React.FC = () => {
       id: 'welcome',
       role: 'assistant',
       content:
-        'Hello! I am your AI Hotel Concierge, powered by verified property knowledge. Ask me anything about check-in policies, room amenities, breakfast hours, pet guidelines, or house rules!',
+        '👋 Welcome to our Hotel Marketplace AI Concierge! I have full verified knowledge across all hotels and properties on our platform. Ask me to discover stays, compare amenities, check room availability, or guide you through direct booking!',
       timestamp: new Date(),
     },
   ]);
@@ -53,7 +59,7 @@ export const FloatingChatbotWidget: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Auto-detect property context based on route (Marketplace slug or Portal property ID)
+  // Track property context if user navigates to a specific property page
   useEffect(() => {
     const marketplaceMatch = location.pathname.match(/\/properties\/([^/]+)/);
     const portalMatch = location.pathname.match(/\/portal\/properties\/([^/]+)/);
@@ -66,20 +72,9 @@ export const FloatingChatbotWidget: React.FC = () => {
           if (res.data?.data?.property) {
             const p = res.data.data.property;
             setCurrentProperty({ id: p._id, name: p.name });
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: `ctx-${Date.now()}`,
-                role: 'assistant',
-                content: `You are currently viewing "${p.name}". I can answer any questions regarding this property's specific policies, dining, and amenities!`,
-                timestamp: new Date(),
-              },
-            ]);
           }
         })
-        .catch(() => {
-          setCurrentProperty(null);
-        });
+        .catch(() => {});
     } else if (portalMatch && portalMatch[1]) {
       const propId = portalMatch[1];
       api
@@ -88,30 +83,6 @@ export const FloatingChatbotWidget: React.FC = () => {
           if (res.data?.data?.property) {
             const p = res.data.data.property;
             setCurrentProperty({ id: p._id, name: p.name });
-          }
-        })
-        .catch(() => {
-          setCurrentProperty(null);
-        });
-    } else if (location.pathname.startsWith('/portal')) {
-      // In Portal: auto-load hotel's primary property
-      api
-        .get('/portal/properties')
-        .then((res) => {
-          const props = res.data?.data?.properties || res.data?.data;
-          if (Array.isArray(props) && props.length > 0) {
-            setCurrentProperty({ id: props[0]._id, name: props[0].name });
-          }
-        })
-        .catch(() => {});
-    } else {
-      // On marketplace landing/search: auto-load featured property
-      api
-        .get('/marketplace/home-feed')
-        .then((res) => {
-          const featured = res.data?.data?.featured?.[0];
-          if (featured) {
-            setCurrentProperty({ id: featured._id, name: featured.name });
           }
         })
         .catch(() => {});
@@ -128,18 +99,12 @@ export const FloatingChatbotWidget: React.FC = () => {
     }
   }, [messages, loading, isOpen]);
 
-  const suggestedPrompts = currentProperty
-    ? [
-        `What are the check-in and check-out times?`,
-        `What time is breakfast served?`,
-        `Is the pool heated and what are the hours?`,
-        `What is the pet policy fee?`,
-      ]
-    : [
-        `What are the standard check-in hours?`,
-        `What are the platform cancellation policies?`,
-        `Are pets allowed in the properties?`,
-      ];
+  const suggestedPrompts = [
+    'Which hotels are available on the marketplace?',
+    'Tell me about Milli Dorms rooms and amenities',
+    'What rooms are available from Dec 5 to Dec 7 for 2 adults?',
+    'What is the pet and cancellation policy?',
+  ];
 
   const handleSend = async (queryText?: string) => {
     const textToSend = (queryText || input).trim();
@@ -157,50 +122,25 @@ export const FloatingChatbotWidget: React.FC = () => {
     setLoading(true);
 
     try {
-      const history = messages.slice(-4).map((m) => ({
+      const history = messages.slice(-6).map((m) => ({
         role: m.role,
         content: m.content,
       }));
 
-      let response: RagQueryResponse;
-
-      if (currentProperty) {
-        response = await KnowledgeApi.askPropertyConcierge(
-          currentProperty.id,
-          textToSend,
-          history,
-          sessionId
-        );
-      } else {
-        // Fallback or generic platform inquiry
-        const propRes = await api.get('/marketplace/home-feed').catch(() => ({ data: { data: {} } }));
-        const firstProp = propRes.data?.data?.featured?.[0];
-        if (firstProp) {
-          setCurrentProperty({ id: firstProp._id, name: firstProp.name });
-          response = await KnowledgeApi.askPropertyConcierge(
-            firstProp._id,
-            textToSend,
-            history,
-            sessionId
-          );
-        } else {
-          response = {
-            answer:
-              'Welcome to Hotel AI Concierge! Please select a hotel property to ask specific questions about its rules, amenities, and dining options.',
-            citations: [],
-            confidence: 'HIGH',
-            route: 'SMALL_TALK',
-            latencyMs: 100,
-          };
-        }
-      }
+      // Unified call to Marketplace LangGraph + RAG engine
+      const res = await KnowledgeApi.chatWithMarketplace(
+        textToSend,
+        history,
+        sessionId,
+        currentProperty ? currentProperty.id : undefined
+      );
 
       const botMsg: Message = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
-        content: response.answer,
-        citations: response.citations,
-        confidence: response.confidence,
+        content: res.answer,
+        toolCallsMade: res.toolCallsMade,
+        bookingAction: res.bookingAction,
         timestamp: new Date(),
       };
 
@@ -228,7 +168,7 @@ export const FloatingChatbotWidget: React.FC = () => {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-3 bg-gradient-to-r from-emerald-900 via-emerald-800 to-emerald-900 text-white pl-4 pr-5 py-3.5 rounded-full shadow-2xl hover:shadow-emerald-900/40 hover:scale-105 active:scale-95 transition-all duration-300 border border-emerald-600/30 cursor-pointer"
+          className="group relative flex items-center gap-3 bg-gradient-to-r from-emerald-950 via-emerald-800 to-emerald-950 text-white pl-4 pr-5 py-3.5 rounded-full shadow-2xl hover:shadow-emerald-900/40 hover:scale-105 active:scale-95 transition-all duration-300 border border-emerald-600/30 cursor-pointer"
         >
           <div className="relative">
             <div className="w-8 h-8 rounded-full bg-emerald-700 flex items-center justify-center text-emerald-200">
@@ -238,10 +178,10 @@ export const FloatingChatbotWidget: React.FC = () => {
           </div>
           <div className="text-left">
             <span className="text-xs font-serif font-semibold block leading-tight text-white">
-              AI Concierge
+              Marketplace Concierge
             </span>
             <span className="text-[10px] text-emerald-300/80 font-mono block">
-              {currentProperty ? currentProperty.name : 'Ask Property Rules'}
+              {currentProperty ? currentProperty.name : 'All Hotels & Direct Booking'}
             </span>
           </div>
         </button>
@@ -252,8 +192,8 @@ export const FloatingChatbotWidget: React.FC = () => {
         <div
           className={`bg-white rounded-3xl border border-emerald-100 shadow-2xl overflow-hidden flex flex-col transition-all duration-300 ${
             isExpanded
-              ? 'w-[92vw] sm:w-[540px] h-[85vh] max-h-[750px]'
-              : 'w-[90vw] sm:w-[380px] h-[540px]'
+              ? 'w-[92vw] sm:w-[560px] h-[85vh] max-h-[750px]'
+              : 'w-[90vw] sm:w-[400px] h-[560px]'
           }`}
         >
           {/* Header */}
@@ -265,15 +205,15 @@ export const FloatingChatbotWidget: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-serif font-semibold text-xs text-white">
-                    Virtual Concierge
+                    Marketplace AI Concierge
                   </h3>
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-800 text-emerald-200 border border-emerald-700">
                     <Sparkles className="w-2.5 h-2.5 text-emerald-300" />
-                    RAG Grounded
+                    Autonomous RAG & Agent
                   </span>
                 </div>
-                <p className="text-[10px] text-emerald-300/80 truncate max-w-[200px]">
-                  {currentProperty ? currentProperty.name : 'Hotel Marketplace Guide'}
+                <p className="text-[10px] text-emerald-300/80 truncate max-w-[220px]">
+                  {currentProperty ? `Browsing: ${currentProperty.name}` : 'Platform-Wide Hotel Knowledge & Booking'}
                 </p>
               </div>
             </div>
@@ -296,6 +236,22 @@ export const FloatingChatbotWidget: React.FC = () => {
             </div>
           </div>
 
+          {/* Active Context Banner */}
+          {currentProperty && (
+            <div className="bg-emerald-950/90 px-4 py-1.5 border-b border-emerald-800/40 flex items-center justify-between text-[10px] shrink-0">
+              <div className="flex items-center gap-1.5 text-emerald-300/90">
+                <Building2 className="w-3 h-3 text-emerald-400" />
+                <span className="truncate max-w-[260px]">Viewing: <strong>{currentProperty.name}</strong></span>
+              </div>
+              <button
+                onClick={() => setCurrentProperty(null)}
+                className="text-[9.5px] text-emerald-400 hover:text-white font-mono underline cursor-pointer"
+              >
+                Clear Focus
+              </button>
+            </div>
+          )}
+
           {/* Messages Stream */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#FAFBF9]">
             {messages.map((m) => (
@@ -313,6 +269,21 @@ export const FloatingChatbotWidget: React.FC = () => {
                   }`}
                 >
                   <div className="whitespace-pre-wrap">{m.content}</div>
+
+                  {/* Tool Calls Executed by LangGraph */}
+                  {m.toolCallsMade && m.toolCallsMade.length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap gap-1">
+                      {m.toolCallsMade.map((tc, tIdx) => (
+                        <span
+                          key={tIdx}
+                          className="inline-flex items-center gap-1 text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                          {tc}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Attached Citations */}
                   {m.citations && m.citations.length > 0 && (
@@ -345,7 +316,7 @@ export const FloatingChatbotWidget: React.FC = () => {
             {loading && (
               <div className="flex items-center gap-2 text-xs text-slate-500 bg-white border border-slate-200/80 p-2.5 rounded-2xl max-w-[80%]">
                 <RefreshCw className="w-3.5 h-3.5 text-emerald-700 animate-spin" />
-                <span>Consulting verified property knowledge...</span>
+                <span>Consulting marketplace hotel intelligence & booking tools...</span>
               </div>
             )}
 
@@ -353,7 +324,7 @@ export const FloatingChatbotWidget: React.FC = () => {
           </div>
 
           {/* Quick Suggested Prompts */}
-          {messages.length <= 3 && (
+          {messages.length <= 2 && (
             <div className="px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
               <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 mr-1">
                 Ask:
@@ -383,8 +354,8 @@ export const FloatingChatbotWidget: React.FC = () => {
                 type="text"
                 placeholder={
                   currentProperty
-                    ? `Ask about ${currentProperty.name}...`
-                    : 'Ask about hotel policies, breakfast, check-in...'
+                    ? `Ask about ${currentProperty.name} or any stay...`
+                    : 'Discover stays, ask policies, check dates, or book...'
                 }
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
