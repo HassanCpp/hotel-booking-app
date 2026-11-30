@@ -35,7 +35,7 @@ interface GuestBookingItem {
 }
 
 export const GuestBookingsPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const navigate = useNavigate();
 
   const [bookings, setBookings] = useState<GuestBookingItem[]>([]);
@@ -68,12 +68,13 @@ export const GuestBookingsPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (isAuthLoading) return;
     if (!user) {
       navigate('/');
       return;
     }
     fetchBookings();
-  }, [user, navigate]);
+  }, [user, isAuthLoading, navigate]);
 
   const handleCancelBooking = async (bookingId: string, reference: string) => {
     if (!window.confirm(`Are you sure you want to cancel reservation ${reference}?`)) return;
@@ -86,6 +87,15 @@ export const GuestBookingsPage: React.FC = () => {
       alert(err.response?.data?.message || 'Failed to cancel booking');
     }
   };
+
+  if (isAuthLoading) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-24 text-center">
+        <div className="w-8 h-8 border-2 border-emerald-300 border-t-emerald-800 rounded-full animate-spin mx-auto mb-3" />
+        <span className="text-xs uppercase tracking-widest text-slate-500 font-medium">Checking reservation credentials...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">

@@ -10,6 +10,8 @@ import {
   Minimize2,
   Maximize2,
   Building2,
+  Clock,
+  ArrowUpRight,
 } from 'lucide-react';
 import { KnowledgeApi, type RagCitation } from '../../api/knowledge';
 import { api } from '../../api/client';
@@ -303,6 +305,28 @@ export const FloatingChatbotWidget: React.FC = () => {
                           </span>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Booking Confirmation / Pending Banner */}
+                  {(m.toolCallsMade?.includes('execute_reservation') ||
+                    m.bookingAction?.type === 'BOOKING_CONFIRMED' ||
+                    m.content.includes('pending confirmation')) && (
+                    <div className="mt-2.5 p-2.5 bg-amber-50/90 rounded-xl border border-amber-200/90 text-slate-800 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-amber-900 font-semibold text-[11px]">
+                        <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                        <span>Pending Hotel Approval</span>
+                      </div>
+                      <p className="text-[10px] text-slate-600 leading-normal">
+                        Your reservation is registered as <strong>PENDING</strong> and has been submitted to the front desk.
+                      </p>
+                      <a
+                        href="/guest/bookings"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-[10px] font-semibold transition-colors"
+                      >
+                        <span>View in My Reservations</span>
+                        <ArrowUpRight className="w-3 h-3" />
+                      </a>
                     </div>
                   )}
                 </div>

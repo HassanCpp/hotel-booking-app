@@ -1,9 +1,19 @@
 import axios from 'axios';
 
-let currentAccessToken: string | null = null;
+let currentAccessToken: string | null =
+  typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
 
 export function setAccessToken(token: string | null) {
   currentAccessToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) {
+      localStorage.setItem('auth_token', token);
+    } else {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_refresh_token');
+      localStorage.removeItem('auth_user');
+    }
+  }
 }
 
 export function getAccessToken(): string | null {
@@ -49,11 +59,26 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest?._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
-        const refreshResponse = await axios.post(`${API_BASE}/auth/refresh`, {}, { withCredentials: true });
-        const newToken = refreshResponse.data.data.accessToken;
-        setAccessToken(newToken);
-        originalRequest.headers.Authorization = `Bearer ${newToken}`;
-        return api(originalRequest);
+        const savedRefreshToken =
+          typeof window !== 'undefined' ? localStorage.getItem('auth_refresh_token') : null;
+        const refreshResponse = await axios.post(
+          `${API_BASE}/auth/refresh`,
+          { refreshToken: savedRefreshToken },
+          { withCredentials: true }
+        );
+        const { accessToken: newToken, refreshToken: newRefreshToken, user: refreshedUser } =
+          refreshResponse.data?.data || {};
+        if (newToken) {
+          setAccessToken(newToken);
+          if (newRefreshToken && typeof window !== 'undefined') {
+            localStorage.setItem('auth_refresh_token', newRefreshToken);
+          }
+          if (refreshedUser && typeof window !== 'undefined') {
+            localStorage.setItem('auth_user', JSON.stringify(refreshedUser));
+          }
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          return api(originalRequest);
+        }
       } catch (refreshErr) {
         setAccessToken(null);
         return Promise.reject(refreshErr);
