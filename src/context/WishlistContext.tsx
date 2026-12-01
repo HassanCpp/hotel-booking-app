@@ -28,7 +28,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const refreshWishlist = useCallback(async () => {
-    if (!user || user.role !== 'GUEST') return;
+    if (!user) return;
 
     setIsLoading(true);
     try {
@@ -44,9 +44,9 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [user]);
 
-  // Fetch when guest logs in
+  // Fetch when user logs in
   useEffect(() => {
-    if (user && user.role === 'GUEST') {
+    if (user) {
       refreshWishlist();
     }
   }, [user, refreshWishlist]);
@@ -72,8 +72,8 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setSavedIds(nextSaved);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(Array.from(nextSaved)));
 
-    // If authenticated guest, sync with backend
-    if (user && user.role === 'GUEST') {
+    // If authenticated user, sync with backend
+    if (user) {
       try {
         if (isCurrentlySaved) {
           await api.delete(`/guest/saved-properties/${propertyId}`);

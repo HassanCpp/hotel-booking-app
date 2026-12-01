@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useWishlist } from '../../context/WishlistContext';
 import { AuthModal } from '../../components/marketplace/AuthModal';
 import { PhotoGalleryModal } from '../../components/marketplace/PhotoGalleryModal';
 import { AvailabilityCalendarWidget } from '../../components/marketplace/AvailabilityCalendarWidget';
@@ -83,8 +84,10 @@ export const PropertyDetailPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isSaved: checkIsSaved, toggleWishlist } = useWishlist();
 
   const [property, setProperty] = useState<any>(null);
+  const [policies, setPolicies] = useState<any>(null);
   const [rooms, setRooms] = useState<RoomTypeOption[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -93,7 +96,7 @@ export const PropertyDetailPage: React.FC = () => {
   // Gallery Modal
   const [isGalleryOpen, setIsGalleryOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
-  const [isSaved, setIsSaved] = useState<boolean>(false);
+  const isSaved = property?._id ? checkIsSaved(property._id) : false;
 
   // Reservation Form State (retains searched dates & occupancy from marketplace)
   const [checkIn, setCheckIn] = useState<string>(
@@ -133,6 +136,7 @@ export const PropertyDetailPage: React.FC = () => {
 
         const propData = propRes.data.data.property;
         setProperty(propData);
+        setPolicies(propRes.data.data.policies || null);
         setReviews(revRes.data.data.reviews || []);
       } catch (err: any) {
         setError(err.response?.data?.message || 'Failed to load property details');
@@ -171,8 +175,12 @@ export const PropertyDetailPage: React.FC = () => {
       (selectedRoom.availability?.availableUnits === undefined || selectedRoom.availability?.availableUnits > 0)
     : true;
 
-  // Pricing math
-  const ratePerNight = selectedRoom?.pricing?.ratePerNight || selectedRoom?.effectivePrice || selectedRoom?.basePricePerNight || 25000;
+  // Currency & Pricing math
+  const currency =
+    selectedRoom?.pricing?.currency ||
+    (typeof property?.hotelAccountId === 'object' ? property?.hotelAccountId?.currency : undefined) ||
+    'PKR';
+  const ratePerNight = selectedRoom?.pricing?.ratePerNight || selectedRoom?.effectivePrice || selectedRoom?.basePricePerNight || 0;
   const roomTotal = ratePerNight * nights;
   const discount = appliedPromo?.discountAmount || 0;
   const taxableAmount = Math.max(0, roomTotal - discount);
@@ -183,8 +191,10 @@ export const PropertyDetailPage: React.FC = () => {
     if (!promoCodeInput.trim() || !property) return;
     setPromoError(null);
     try {
+      const hotelAccountId =
+        typeof property.hotelAccountId === 'object' ? property.hotelAccountId._id : property.hotelAccountId;
       const res = await api.post('/marketplace/validate-promo', {
-        hotelAccountId: property.hotelAccountId,
+        hotelAccountId,
         propertyId: property._id,
         code: promoCodeInput.trim().toUpperCase(),
         bookingAmount: roomTotal,
@@ -260,12 +270,12 @@ export const PropertyDetailPage: React.FC = () => {
 
   // Category rating averages
   const catRatings = property.categoryRatings || {
-    cleanliness: 4.9,
-    accuracy: 4.9,
-    checkIn: 5.0,
-    communication: 4.8,
-    location: 4.9,
-    value: 4.7,
+    cleanliness: 0,
+    accuracy: 0,
+    checkIn: 0,
+    communication: 0,
+    location: 0,
+    value: 0,
   };
 
   return (
@@ -280,7 +290,7 @@ export const PropertyDetailPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 font-semibold text-slate-900">
               <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
-              <span>{property.averageRating ? property.averageRating.toFixed(2) : '5.00'}</span>
+              <span>{property.averageRating ? property.averageRating.toFixed(2) : 'New'}</span>
             </div>
             <span>·</span>
             <button
@@ -289,7 +299,7 @@ export const PropertyDetailPage: React.FC = () => {
               }}
               className="underline font-semibold hover:text-emerald-800 cursor-pointer"
             >
-              {property.reviewCount || reviews.length} verified review{property.reviewCount === 1 ? '' : 's'}
+              {property.reviewCount || reviews.length} verified review{(property.reviewCount || reviews.length) === 1 ? '' : 's'}
             </button>
             {isFavorite && (
               <>
@@ -321,7 +331,7 @@ export const PropertyDetailPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setIsSaved(!isSaved)}
+              onClick={() => property?._id && toggleWishlist(property._id)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700 font-medium transition-colors cursor-pointer"
             >
               <Heart
@@ -523,7 +533,7 @@ export const PropertyDetailPage: React.FC = () => {
                     <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                       <div className="text-right">
                         <span className="font-semibold text-base text-slate-900 font-mono">
-                          PKR {price.toLocaleString()}
+                          {room.pricing?.currency || currency} {price.toLocaleString()}
                         </span>
                         <span className="text-[10px] text-slate-400 block font-sans">/ night</span>
                       </div>
@@ -570,15 +580,10 @@ export const PropertyDetailPage: React.FC = () => {
           <div className="space-y-4 pb-6 border-b border-slate-200">
             <h3 className="font-serif text-lg font-medium text-slate-900">What this place offers</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {(property.amenities || [
+              {(property.amenities && property.amenities.length > 0 ? property.amenities : [
                 'High-Speed Wi-Fi',
                 'Air Conditioning',
-                'Swimming Pool',
-                'Fitness Center & Gym',
-                'Room Service (24/7)',
-                'Dedicated Work Desk',
-                'Complimentary Valet',
-                'Luxury Spa',
+                'Room Service',
               ]).map((am: string) => (
                 <div key={am} className="flex items-center gap-2.5 text-xs text-slate-700 py-1">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -587,6 +592,47 @@ export const PropertyDetailPage: React.FC = () => {
               ))}
             </div>
           </div>
+
+          {/* House Rules & Stay Policies */}
+          {(policies || property.checkInTime || property.checkOutTime) && (
+            <div className="space-y-4 pb-6 border-b border-slate-200">
+              <h3 className="font-serif text-lg font-medium text-slate-900">House Rules & Policies</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-slate-400 block font-medium">Check-In / Check-Out</span>
+                  <span className="text-slate-800 font-medium mt-0.5 block">
+                    Check-in: {property.checkInTime || '14:00'} · Check-out: {property.checkOutTime || '12:00'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-slate-400 block font-medium">Cancellation Policy</span>
+                  <span className="text-slate-800 font-medium mt-0.5 block">
+                    {policies?.cancellationPolicy ||
+                      `Free cancellation up to ${policies?.cancellationDeadlineHours ?? 48} hours prior to check-in.`}
+                  </span>
+                </div>
+                {policies && (
+                  <>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase text-slate-400 block font-medium">Pets & Smoking</span>
+                      <span className="text-slate-800 mt-0.5 block">
+                        {policies.petPolicy?.allowed ? 'Pets permitted' : 'No pets allowed'} ·{' '}
+                        {policies.smokingPolicy?.allowed ? 'Smoking areas available' : 'Non-smoking property'}
+                      </span>
+                    </div>
+                    {policies.childPolicy && (
+                      <div>
+                        <span className="text-[10px] font-mono uppercase text-slate-400 block font-medium">Child & Guest Policy</span>
+                        <span className="text-slate-800 mt-0.5 block">
+                          {policies.childPolicy}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* 3.5 AI Property Concierge */}
           <div id="concierge-section" className="space-y-4 pb-6 border-b border-slate-200">
@@ -599,7 +645,7 @@ export const PropertyDetailPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Star className="w-6 h-6 fill-amber-400 text-amber-500" />
                 <h3 className="font-serif text-2xl font-bold text-slate-900">
-                  {property.averageRating ? property.averageRating.toFixed(2) : '5.00'}
+                  {property.averageRating ? property.averageRating.toFixed(2) : 'New'}
                 </h3>
                 <span className="text-base text-slate-400 font-sans">·</span>
                 <span className="font-serif text-xl font-medium text-slate-800">
@@ -722,13 +768,13 @@ export const PropertyDetailPage: React.FC = () => {
             <div className="flex items-baseline justify-between">
               <div>
                 <span className="font-mono text-2xl font-bold text-slate-900">
-                  PKR {ratePerNight.toLocaleString()}
+                  {currency} {ratePerNight.toLocaleString()}
                 </span>
                 <span className="text-xs text-slate-500 font-normal ml-1">/ night</span>
               </div>
               <div className="flex items-center gap-1 text-xs font-semibold text-slate-800">
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                <span>{property.averageRating ? property.averageRating.toFixed(2) : '5.00'}</span>
+                <span>{property.averageRating ? property.averageRating.toFixed(2) : 'New'}</span>
               </div>
             </div>
 
@@ -831,7 +877,7 @@ export const PropertyDetailPage: React.FC = () => {
               </div>
               {appliedPromo && (
                 <div className="text-[11px] text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg flex items-center justify-between">
-                  <span>✓ {appliedPromo.code} applied (-{appliedPromo.discountAmount} PKR)</span>
+                  <span>✓ {appliedPromo.code} applied (-{appliedPromo.discountAmount} {currency})</span>
                   <button
                     onClick={() => setAppliedPromo(null)}
                     className="text-slate-400 hover:text-slate-700 text-xs"
@@ -880,26 +926,26 @@ export const PropertyDetailPage: React.FC = () => {
             <div className="space-y-2.5 pt-3 border-t border-slate-200 text-xs text-slate-600">
               <div className="flex justify-between">
                 <span className="underline">
-                  PKR {ratePerNight.toLocaleString()} × {nights} night{nights > 1 ? 's' : ''}
+                  {currency} {ratePerNight.toLocaleString()} × {nights} night{nights > 1 ? 's' : ''}
                 </span>
-                <span className="font-mono">PKR {roomTotal.toLocaleString()}</span>
+                <span className="font-mono">{currency} {roomTotal.toLocaleString()}</span>
               </div>
 
               {discount > 0 && (
                 <div className="flex justify-between text-emerald-800 font-medium">
                   <span>Discount Promo ({appliedPromo?.code})</span>
-                  <span className="font-mono">-PKR {discount.toLocaleString()}</span>
+                  <span className="font-mono">-{currency} {discount.toLocaleString()}</span>
                 </div>
               )}
 
               <div className="flex justify-between">
                 <span className="underline">Taxes & fees (16% GST)</span>
-                <span className="font-mono">PKR {taxes.toLocaleString()}</span>
+                <span className="font-mono">{currency} {taxes.toLocaleString()}</span>
               </div>
 
               <div className="flex justify-between pt-3 border-t border-slate-200 text-slate-900 font-bold text-sm">
                 <span>Total Amount</span>
-                <span className="font-mono">PKR {grandTotal.toLocaleString()}</span>
+                <span className="font-mono">{currency} {grandTotal.toLocaleString()}</span>
               </div>
             </div>
           </div>

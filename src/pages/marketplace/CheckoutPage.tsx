@@ -155,6 +155,9 @@ export const CheckoutPage: React.FC = () => {
     );
   }
 
+  // Currency
+  const currency = rateQuote?.currency || property?.currency || 'PKR';
+
   // If booking is submitted successfully, show Confirmation & Pending Status
   if (bookingResult) {
     return (
@@ -447,7 +450,7 @@ export const CheckoutPage: React.FC = () => {
                       <span className="text-xs font-semibold text-slate-900 block">
                         Cash on Arrival
                       </span>
-                      <span className="text-[10px] text-slate-500">Settle in PKR upon arrival</span>
+                      <span className="text-[10px] text-slate-500">Settle in {currency} upon arrival</span>
                     </div>
                   </div>
                   <FileText className="w-4 h-4 text-slate-500" />
@@ -513,30 +516,33 @@ export const CheckoutPage: React.FC = () => {
             <div className="space-y-2 pt-3 border-t border-slate-100 text-xs text-slate-600">
               <div className="flex justify-between">
                 <span>Room Stay ({rateQuote?.nights || 1} nights)</span>
-                <span className="font-mono">PKR {rateQuote?.roomTotal?.toLocaleString()}</span>
+                <span className="font-mono">{currency} {rateQuote?.roomTotal?.toLocaleString()}</span>
               </div>
 
               {rateQuote?.discount > 0 && (
                 <div className="flex justify-between text-emerald-800 font-medium">
                   <span>Promo Discount ({rateQuote?.promoCode})</span>
-                  <span className="font-mono">-PKR {rateQuote?.discount?.toLocaleString()}</span>
+                  <span className="font-mono">-{currency} {rateQuote?.discount?.toLocaleString()}</span>
                 </div>
               )}
 
               <div className="flex justify-between">
-                <span>Taxes & GST (16%)</span>
-                <span className="font-mono">PKR {rateQuote?.taxes?.toLocaleString()}</span>
+                <span>Taxes & GST ({Math.round((rateQuote?.taxRate ?? 0.16) * 100)}%)</span>
+                <span className="font-mono">{currency} {rateQuote?.taxes?.toLocaleString()}</span>
               </div>
 
               <div className="flex justify-between pt-3 border-t border-slate-200 text-slate-900 font-bold text-base">
                 <span>Total Due</span>
-                <span className="font-mono">PKR {rateQuote?.totalAmount?.toLocaleString()}</span>
+                <span className="font-mono">{currency} {rateQuote?.totalAmount?.toLocaleString()}</span>
               </div>
             </div>
 
             <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-[10px] text-emerald-900 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>Free cancellation up to 48 hours before check-in.</span>
+              <span>
+                {property?.policies?.cancellationPolicy ||
+                  `Free cancellation up to ${property?.policies?.cancellationDeadlineHours ?? 48} hours before check-in.`}
+              </span>
             </div>
           </div>
         </div>

@@ -136,7 +136,7 @@ export const HomePage: React.FC = () => {
                         {!countryFilter && <span className="text-[10px]">✓</span>}
                       </button>
 
-                      {Array.from(new Set([...availableCountries, 'Pakistan', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Turkey'])).map((c) => (
+                      {availableCountries.map((c) => (
                         <button
                           key={c}
                           type="button"
@@ -208,7 +208,11 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-xl font-serif font-medium text-slate-900">
-                {selectedCategory === 'ALL' ? 'All Verified Properties' : `${selectedCategory} Collection`}
+                {countryFilter
+                  ? `${countryFilter} — ${selectedCategory === 'ALL' ? 'Verified Stays' : `${selectedCategory} Collection`}`
+                  : selectedCategory === 'ALL'
+                  ? 'All Verified Properties'
+                  : `${selectedCategory} Collection`}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {filteredProperties.length} verified propert{filteredProperties.length === 1 ? 'y' : 'ies'} ready for reservation

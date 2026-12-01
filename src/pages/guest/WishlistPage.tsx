@@ -21,7 +21,7 @@ export const WishlistPage: React.FC = () => {
       setIsLoading(true);
       setError(null);
       try {
-        if (user && user.role === 'GUEST') {
+        if (user) {
           // Fetch populated saved properties from server
           const res = await api.get('/guest/saved-properties');
           if (isMounted) {

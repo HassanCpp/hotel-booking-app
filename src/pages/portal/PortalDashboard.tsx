@@ -29,6 +29,16 @@ interface PropertyData {
 export const PortalDashboard: React.FC = () => {
   const [hotel, setHotel] = useState<HotelData | null>(null);
   const [properties, setProperties] = useState<PropertyData[]>([]);
+  const [revenueAnalytics, setRevenueAnalytics] = useState<{
+    totalRevenue: number;
+    totalBookings: number;
+    adr: number;
+  } | null>(null);
+  const [occupancyAnalytics, setOccupancyAnalytics] = useState<{
+    totalCapacity: number;
+    occupiedRooms: number;
+    occupancyRate: number;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // New Property Modal
@@ -48,12 +58,16 @@ export const PortalDashboard: React.FC = () => {
 
   const loadPortalData = async () => {
     try {
-      const [hotelRes, propsRes] = await Promise.all([
+      const [hotelRes, propsRes, revRes, occRes] = await Promise.all([
         api.get('/portal/hotel/me'),
         api.get('/portal/properties'),
+        api.get('/portal/analytics/revenue?period=30d').catch(() => null),
+        api.get('/portal/analytics/occupancy').catch(() => null),
       ]);
       setHotel(hotelRes.data.data.hotel);
       setProperties(propsRes.data.data.properties);
+      if (revRes?.data?.data) setRevenueAnalytics(revRes.data.data);
+      if (occRes?.data?.data) setOccupancyAnalytics(occRes.data.data);
     } catch (err) {
       console.error('Failed to load hotel portal data:', err);
     } finally {
@@ -168,6 +182,43 @@ export const PortalDashboard: React.FC = () => {
           <span className="text-[11px] text-slate-500 mt-0.5 block">Active inventory categories</span>
         </div>
       </div>
+
+      {/* Live Revenue & Occupancy Analytics Row */}
+      {(revenueAnalytics || occupancyAnalytics) && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white border border-emerald-100/80 rounded-2xl p-4 shadow-xs">
+            <span className="text-[10px] uppercase tracking-wider font-mono text-emerald-800 font-bold block mb-1">
+              30-Day Confirmed Revenue
+            </span>
+            <span className="text-2xl font-serif text-slate-900">
+              {hotel?.currency || 'PKR'} {(revenueAnalytics?.totalRevenue || 0).toLocaleString()}
+            </span>
+            <span className="text-[11px] text-slate-500 mt-0.5 block">
+              {revenueAnalytics?.totalBookings || 0} confirmed/active reservations
+            </span>
+          </div>
+          <div className="bg-white border border-emerald-100/80 rounded-2xl p-4 shadow-xs">
+            <span className="text-[10px] uppercase tracking-wider font-mono text-emerald-800 font-bold block mb-1">
+              Average Daily Rate (ADR)
+            </span>
+            <span className="text-2xl font-serif text-slate-900">
+              {hotel?.currency || 'PKR'} {(revenueAnalytics?.adr || 0).toLocaleString()}
+            </span>
+            <span className="text-[11px] text-slate-500 mt-0.5 block">Across occupied nights</span>
+          </div>
+          <div className="bg-white border border-emerald-100/80 rounded-2xl p-4 shadow-xs">
+            <span className="text-[10px] uppercase tracking-wider font-mono text-emerald-800 font-bold block mb-1">
+              Live Occupancy Rate
+            </span>
+            <span className="text-2xl font-serif text-emerald-700">
+              {occupancyAnalytics?.occupancyRate ?? 0}%
+            </span>
+            <span className="text-[11px] text-slate-500 mt-0.5 block">
+              {occupancyAnalytics?.occupiedRooms ?? 0} of {occupancyAnalytics?.totalCapacity ?? 0} total units checked-in
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Hotel Baseline Metadata Bar */}
       <div className="bg-white border border-emerald-100/90 rounded-2xl p-4 sm:p-5 shadow-xs grid grid-cols-2 sm:grid-cols-5 gap-4 items-center">

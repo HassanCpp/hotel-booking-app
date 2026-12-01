@@ -333,7 +333,10 @@ export const BookingDetailPage: React.FC = () => {
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-mono">Property</span>
               <span className="font-semibold text-slate-900">{booking.propertyId?.name}</span>
-              <div className="text-[11px] text-slate-400">{booking.propertyId?.address?.city}, Pakistan</div>
+              <div className="text-[11px] text-slate-400">
+                {booking.propertyId?.address?.city}
+                {booking.propertyId?.address?.country ? `, ${booking.propertyId.address.country}` : ''}
+              </div>
             </div>
 
             <div>
@@ -388,21 +391,21 @@ export const BookingDetailPage: React.FC = () => {
           <div className="space-y-2 text-xs">
             <div className="flex justify-between text-slate-600">
               <span>Room Rate</span>
-              <span className="font-mono">PKR {booking.pricing.ratePerNight?.toLocaleString()} / night</span>
+              <span className="font-mono">{booking.pricing.currency || 'PKR'} {booking.pricing.ratePerNight?.toLocaleString()} / night</span>
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Subtotal ({booking.nights} nights)</span>
-              <span className="font-mono">PKR {booking.pricing.roomTotal?.toLocaleString()}</span>
+              <span className="font-mono">{booking.pricing.currency || 'PKR'} {booking.pricing.roomTotal?.toLocaleString()}</span>
             </div>
             {Boolean(booking.pricing.discount && booking.pricing.discount > 0) && (
               <div className="flex justify-between text-emerald-700 font-medium">
                 <span>Discount</span>
-                <span className="font-mono">- PKR {booking.pricing.discount.toLocaleString()}</span>
+                <span className="font-mono">- {booking.pricing.currency || 'PKR'} {booking.pricing.discount.toLocaleString()}</span>
               </div>
             )}
             <div className="flex justify-between text-slate-600">
-              <span>Taxes (16% GST)</span>
-              <span className="font-mono">+ PKR {booking.pricing.taxes?.toLocaleString()}</span>
+              <span>Taxes ({Math.round((booking.pricing.taxRate ?? 0.16) * 100)}% GST)</span>
+              <span className="font-mono">+ {booking.pricing.currency || 'PKR'} {booking.pricing.taxes?.toLocaleString()}</span>
             </div>
 
             <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold text-slate-900">

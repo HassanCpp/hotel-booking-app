@@ -43,6 +43,7 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
   const [properties, setProperties] = useState<PropertyOption[]>([]);
   const [roomTypes, setRoomTypes] = useState<RoomTypeOption[]>([]);
   const [fetchingRooms, setFetchingRooms] = useState(false);
+  const [currency, setCurrency] = useState('PKR');
 
   // Form State
   const [propertyId, setPropertyId] = useState('');
@@ -87,9 +88,15 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
 
     const fetchProperties = async () => {
       try {
-        const res = await api.get('/portal/properties');
+        const [res, hotelRes] = await Promise.all([
+          api.get('/portal/properties'),
+          api.get('/portal/hotel/me').catch(() => null),
+        ]);
         const list = res.data.data.properties || [];
         setProperties(list);
+        if (hotelRes?.data?.data?.hotel?.currency) {
+          setCurrency(hotelRes.data.data.hotel.currency);
+        }
         if (list.length > 0) {
           setPropertyId(list[0]._id);
         }
@@ -392,7 +399,7 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
                         </div>
                         <div className="text-right">
                           <div className="text-sm font-bold text-emerald-800">
-                            PKR {rt.basePricePerNight.toLocaleString()}
+                            {currency} {rt.basePricePerNight.toLocaleString()}
                           </div>
                           <span className="text-[10px] text-slate-400">per night</span>
                         </div>
@@ -481,7 +488,7 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Nightly Rate Override (PKR)
+                    Nightly Rate Override ({currency})
                   </label>
                   <input
                     type="number"
@@ -489,11 +496,11 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
                     onChange={(e) => setCustomRate(e.target.value === '' ? '' : parseFloat(e.target.value))}
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl font-mono outline-none"
                   />
-                  <span className="text-[10px] text-slate-400">Base rate: PKR {selectedRoom?.basePricePerNight}</span>
+                  <span className="text-[10px] text-slate-400">Base rate: {currency} {selectedRoom?.basePricePerNight}</span>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Direct Discount (PKR)
+                    Direct Discount ({currency})
                   </label>
                   <input
                     type="number"
@@ -541,7 +548,7 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
                       <div key={idx} className="flex items-center justify-between text-xs py-1 px-2 bg-white rounded-lg border border-slate-100">
                         <span className="text-slate-700">{item.name}</span>
                         <div className="flex items-center space-x-2">
-                          <span className="font-mono text-slate-900 font-medium">PKR {item.price.toLocaleString()}</span>
+                          <span className="font-mono text-slate-900 font-medium">{currency} {item.price.toLocaleString()}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveAddOn(idx)}
@@ -593,27 +600,27 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>Room Stay ({nights} night(s) × {rooms} room(s))</span>
-                  <span className="font-mono">PKR {subtotal.toLocaleString()}</span>
+                  <span className="font-mono">{currency} {subtotal.toLocaleString()}</span>
                 </div>
                 {discountVal > 0 && (
                   <div className="flex justify-between text-emerald-700 font-medium">
                     <span>Discount Applied</span>
-                    <span className="font-mono">- PKR {discountVal.toLocaleString()}</span>
+                    <span className="font-mono">- {currency} {discountVal.toLocaleString()}</span>
                   </div>
                 )}
                 {addOnsTotal > 0 && (
                   <div className="flex justify-between text-slate-600">
                     <span>Add-ons Total</span>
-                    <span className="font-mono">+ PKR {addOnsTotal.toLocaleString()}</span>
+                    <span className="font-mono">+ {currency} {addOnsTotal.toLocaleString()}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-600">
                   <span>Taxes (16% GST)</span>
-                  <span className="font-mono">+ PKR {tax.toLocaleString()}</span>
+                  <span className="font-mono">+ {currency} {tax.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-sm font-bold text-slate-900 pt-2 border-t border-slate-200">
                   <span>Total Amount</span>
-                  <span className="font-mono text-emerald-800">PKR {grandTotal.toLocaleString()}</span>
+                  <span className="font-mono text-emerald-800">{currency} {grandTotal.toLocaleString()}</span>
                 </div>
               </div>
             </div>
@@ -702,7 +709,7 @@ export const ManualBookingWizard: React.FC<ManualBookingWizardProps> = ({
                 </div>
                 <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-sm text-slate-900">
                   <span>Grand Total</span>
-                  <span className="text-emerald-800 font-mono">PKR {grandTotal.toLocaleString()}</span>
+                  <span className="text-emerald-800 font-mono">{currency} {grandTotal.toLocaleString()}</span>
                 </div>
               </div>
             </div>

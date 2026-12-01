@@ -75,7 +75,7 @@ export const MarketplaceLayout: React.FC = () => {
 
             {/* Currency Pill */}
             <span className="hidden lg:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono text-slate-600 bg-slate-100 border border-slate-200">
-              PKR (Rs)
+              Multi-Currency
             </span>
 
             {/* Saved Wishlist Link Pill with Counter */}
@@ -155,14 +155,14 @@ export const MarketplaceLayout: React.FC = () => {
                       </div>
                     </Link>
 
-                    {user.role === 'HOTEL_ADMIN' && (
+                    {(user.role === 'HOTEL_ADMIN' || user.role === 'SUPER_ADMIN') && (
                       <Link
-                        to="/portal"
+                        to={user.role === 'SUPER_ADMIN' ? '/admin' : '/portal'}
                         onClick={() => setIsProfileMenuOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2 text-xs text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900 transition-colors"
                       >
                         <Building2 className="w-4 h-4 text-emerald-700" />
-                        <span>Hotel Operations Portal</span>
+                        <span>{user.role === 'SUPER_ADMIN' ? 'Super Admin Console' : 'Hotel Operations Portal'}</span>
                       </Link>
                     )}
                   </div>

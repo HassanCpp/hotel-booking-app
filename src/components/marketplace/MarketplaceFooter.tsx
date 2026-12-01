@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { api } from '../../api/client';
 import {
   Building2,
   ShieldCheck,
@@ -17,19 +18,54 @@ import {
   Heart,
   ChevronRight,
   Hotel,
+  X,
 } from 'lucide-react';
+
+const TRUST_DOCS: Record<string, { title: string; body: string }> = {
+  support: {
+    title: '24/7 White-Glove Support',
+    body: 'Every reservation is routed directly to the property front desk alongside our platform concierge. You can also ask our Marketplace AI Concierge any time for instant policy checks, reservation lookup, or cancellation assistance.',
+  },
+  cancellation: {
+    title: 'Direct Booking Cancellation Policies',
+    body: 'Cancellation windows are defined transparently by each sovereign property (typically free cancellation up to 48 hours prior to check-in). Verified guests can cancel directly from My Reservations prior to arrival.',
+  },
+  privacy: {
+    title: 'Data Sovereignty & Privacy',
+    body: 'Guest identification records, chat sessions, and reservation manifests are strictly tenant-isolated per hotel account and protected via encrypted TLS connections and role-based access controls.',
+  },
+  terms: {
+    title: 'Terms of Direct Booking',
+    body: 'Reservations created on Hotel AI connect travelers directly with participating properties with zero hidden OTA markups. Requests enter PENDING status and are confirmed directly by the property front desk.',
+  },
+  charter: {
+    title: 'Responsible Tourism Charter',
+    body: 'We partner with independent heritage havelis, alpine eco-lodges, and local hospitality operators committed to fair regional employment and sustainable cultural preservation.',
+  },
+};
 
 export const MarketplaceFooter: React.FC = () => {
   const { user } = useAuth();
   const [emailInput, setEmailInput] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [isSubscribing, setIsSubscribing] = useState(false);
+  const [subscribeError, setSubscribeError] = useState<string | null>(null);
+  const [activeTrustDoc, setActiveTrustDoc] = useState<string | null>(null);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (emailInput.trim()) {
+    if (!emailInput.trim() || isSubscribing) return;
+    setIsSubscribing(true);
+    setSubscribeError(null);
+    try {
+      await api.post('/marketplace/newsletter', { email: emailInput.trim() });
       setIsSubscribed(true);
       setEmailInput('');
-      setTimeout(() => setIsSubscribed(false), 5000);
+      setTimeout(() => setIsSubscribed(false), 6000);
+    } catch (err: any) {
+      setSubscribeError(err.response?.data?.message || 'Unable to subscribe right now. Please try again.');
+    } finally {
+      setIsSubscribing(false);
     }
   };
 
@@ -122,12 +158,17 @@ export const MarketplaceFooter: React.FC = () => {
               </div>
               <button
                 type="submit"
-                className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold tracking-wide transition-all shadow-lg shadow-emerald-900/40 cursor-pointer shrink-0 flex items-center justify-center gap-2 group"
+                disabled={isSubscribing}
+                className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold tracking-wide transition-all shadow-lg shadow-emerald-900/40 cursor-pointer shrink-0 flex items-center justify-center gap-2 group disabled:opacity-60"
               >
-                <span>Join the Circle</span>
+                <span>{isSubscribing ? 'Joining...' : 'Join the Circle'}</span>
                 <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </button>
             </form>
+
+            {subscribeError && (
+              <p className="pt-1 text-xs text-rose-300">{subscribeError}</p>
+            )}
 
             {isSubscribed && (
               <div className="pt-2 flex items-center gap-2 text-xs text-emerald-300 animate-in fade-in duration-200">
@@ -167,7 +208,7 @@ export const MarketplaceFooter: React.FC = () => {
 
             <div className="pt-1 flex items-center gap-2 text-[11px] font-mono text-emerald-800">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>20 Sovereign Properties Live Across 9 Nations</span>
+              <span>Verified Sovereign Properties Worldwide</span>
             </div>
 
             {/* Direct Switch to Portal for Hoteliers */}
@@ -328,30 +369,50 @@ export const MarketplaceFooter: React.FC = () => {
             </h5>
             <ul className="space-y-2 text-xs text-slate-600">
               <li>
-                <span className="hover:text-emerald-800 cursor-pointer flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTrustDoc('support')}
+                  className="hover:text-emerald-800 cursor-pointer flex items-center gap-1.5 text-left"
+                >
                   <Headphones className="w-3.5 h-3.5 text-emerald-600" />
                   <span>24/7 White-Glove Support</span>
-                </span>
+                </button>
               </li>
               <li>
-                <span className="hover:text-emerald-800 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setActiveTrustDoc('cancellation')}
+                  className="hover:text-emerald-800 cursor-pointer text-left"
+                >
                   Cancellation Policies
-                </span>
+                </button>
               </li>
               <li>
-                <span className="hover:text-emerald-800 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setActiveTrustDoc('privacy')}
+                  className="hover:text-emerald-800 cursor-pointer text-left"
+                >
                   Data Sovereignty & Privacy
-                </span>
+                </button>
               </li>
               <li>
-                <span className="hover:text-emerald-800 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setActiveTrustDoc('terms')}
+                  className="hover:text-emerald-800 cursor-pointer text-left"
+                >
                   Terms of Direct Booking
-                </span>
+                </button>
               </li>
               <li>
-                <span className="hover:text-emerald-800 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setActiveTrustDoc('charter')}
+                  className="hover:text-emerald-800 cursor-pointer text-left"
+                >
                   Responsible Tourism Charter
-                </span>
+                </button>
               </li>
               <li className="pt-2">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-[10px] font-mono text-emerald-800 border border-emerald-200/60">
@@ -384,6 +445,47 @@ export const MarketplaceFooter: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Trust & Policy Information Modal */}
+      {activeTrustDoc && TRUST_DOCS[activeTrustDoc] && (
+        <div
+          onClick={() => setActiveTrustDoc(null)}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-emerald-100 shadow-2xl max-w-md w-full p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2 text-emerald-900">
+                <ShieldCheck className="w-5 h-5 text-emerald-700" />
+                <h4 className="font-serif text-base font-semibold text-slate-900">
+                  {TRUST_DOCS[activeTrustDoc].title}
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTrustDoc(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {TRUST_DOCS[activeTrustDoc].body}
+            </p>
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setActiveTrustDoc(null)}
+                className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </footer>
   );
 };

@@ -135,14 +135,14 @@ export const SearchResultsPage: React.FC = () => {
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-medium text-slate-700">Max Nightly Price</label>
                 <span className="font-mono text-xs font-semibold text-emerald-800">
-                  PKR {maxPriceFilter.toLocaleString()}
+                  {maxPriceFilter >= 100000 ? 'Any' : `Up to ${maxPriceFilter.toLocaleString()}`}
                 </span>
               </div>
               <input
                 type="range"
-                min="10000"
+                min="500"
                 max="100000"
-                step="5000"
+                step="500"
                 value={maxPriceFilter}
                 onChange={(e) => setMaxPriceFilter(Number(e.target.value))}
                 className="w-full accent-emerald-800 cursor-pointer"

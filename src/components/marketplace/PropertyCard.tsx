@@ -20,6 +20,8 @@ export interface MarketplacePropertyCardItem {
     street?: string;
   };
   startingPrice?: number;
+  currency?: string;
+  hotelAccountId?: { currency?: string } | string;
   averageRating?: number;
   reviewCount?: number;
   isGuestFavorite?: boolean;
@@ -181,10 +183,19 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
 
         {/* Line 4: Pricing */}
         <div className="mt-1 flex items-baseline gap-1 text-slate-900">
-          <span className="font-semibold text-sm">
-            PKR {property.startingPrice ? property.startingPrice.toLocaleString() : '24,000'}
-          </span>
-          <span className="text-slate-500 font-normal text-xs">night</span>
+          {property.startingPrice && property.startingPrice > 0 ? (
+            <>
+              <span className="font-semibold text-sm">
+                {property.currency ||
+                  (typeof property.hotelAccountId === 'object' ? property.hotelAccountId?.currency : undefined) ||
+                  'PKR'}{' '}
+                {property.startingPrice.toLocaleString()}
+              </span>
+              <span className="text-slate-500 font-normal text-xs">night</span>
+            </>
+          ) : (
+            <span className="font-medium text-xs text-slate-500">Rates on request</span>
+          )}
         </div>
       </div>
     </Link>

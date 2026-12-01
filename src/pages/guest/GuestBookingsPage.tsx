@@ -261,7 +261,7 @@ export const GuestBookingsPage: React.FC = () => {
                       Total Amount
                     </span>
                     <span className="font-mono font-bold text-sm text-slate-900 mt-0.5 block">
-                      PKR {b.pricing?.totalAmount?.toLocaleString()}
+                      {b.pricing?.currency || 'PKR'} {b.pricing?.totalAmount?.toLocaleString()}
                     </span>
                   </div>
                 </div>

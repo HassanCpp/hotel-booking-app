@@ -180,7 +180,7 @@ export const GuestVoucherPage: React.FC = () => {
                 year: 'numeric',
               })}
             </span>
-            <span className="text-[10px] text-slate-500">From 2:00 PM</span>
+            <span className="text-[10px] text-slate-500">From {prop.checkInTime || '2:00 PM'}</span>
           </div>
 
           <div>
@@ -194,7 +194,7 @@ export const GuestVoucherPage: React.FC = () => {
                 year: 'numeric',
               })}
             </span>
-            <span className="text-[10px] text-slate-500">By 12:00 PM</span>
+            <span className="text-[10px] text-slate-500">By {prop.checkOutTime || '12:00 PM'}</span>
           </div>
 
           <div>
@@ -204,7 +204,7 @@ export const GuestVoucherPage: React.FC = () => {
             <span className="font-semibold text-slate-900 text-sm mt-0.5 block">
               {booking.nights} Night(s)
             </span>
-            <span className="text-[10px] text-slate-500">1 Room</span>
+            <span className="text-[10px] text-slate-500">{booking.rooms || 1} Room{(booking.rooms || 1) > 1 ? 's' : ''}</span>
           </div>
 
           <div>
@@ -231,7 +231,7 @@ export const GuestVoucherPage: React.FC = () => {
               <span className="text-slate-500 text-[11px]">{room.category} · {room.bedConfig}</span>
             </div>
             <span className="font-mono text-emerald-800 font-semibold">
-              PKR {booking.pricing?.ratePerNight?.toLocaleString()} / night
+              {booking.pricing?.currency || 'PKR'} {booking.pricing?.ratePerNight?.toLocaleString()} / night
             </span>
           </div>
         </div>
@@ -243,22 +243,22 @@ export const GuestVoucherPage: React.FC = () => {
           </span>
           <div className="flex justify-between text-slate-600">
             <span>Base Room Rate ({booking.nights} nights)</span>
-            <span className="font-mono">PKR {booking.pricing?.roomTotal?.toLocaleString()}</span>
+            <span className="font-mono">{booking.pricing?.currency || 'PKR'} {booking.pricing?.roomTotal?.toLocaleString()}</span>
           </div>
           {booking.pricing?.discount > 0 && (
             <div className="flex justify-between text-emerald-800 font-medium">
               <span>Promotional Discount</span>
-              <span className="font-mono">-PKR {booking.pricing?.discount?.toLocaleString()}</span>
+              <span className="font-mono">-{booking.pricing?.currency || 'PKR'} {booking.pricing?.discount?.toLocaleString()}</span>
             </div>
           )}
           <div className="flex justify-between text-slate-600">
-            <span>Taxes & GST (16%)</span>
-            <span className="font-mono">PKR {booking.pricing?.taxes?.toLocaleString()}</span>
+            <span>Taxes & GST ({Math.round((booking.pricing?.taxRate ?? 0.16) * 100)}%)</span>
+            <span className="font-mono">{booking.pricing?.currency || 'PKR'} {booking.pricing?.taxes?.toLocaleString()}</span>
           </div>
           <div className="flex justify-between pt-3 border-t border-slate-200 text-base font-bold text-slate-900">
             <span>Total Payable Amount</span>
             <span className="font-mono text-emerald-900">
-              PKR {booking.pricing?.totalAmount?.toLocaleString()}
+              {booking.pricing?.currency || 'PKR'} {booking.pricing?.totalAmount?.toLocaleString()}
             </span>
           </div>
           <div className="text-[11px] text-slate-500 pt-1">
