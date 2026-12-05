@@ -16,9 +16,13 @@ import {
   MicOff,
   PhoneOff,
   Volume2,
+  Lock,
+  UserCheck,
 } from 'lucide-react';
 import { KnowledgeApi, type RagCitation } from '../../api/knowledge';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { AuthModal } from './AuthModal';
 import { useVoiceConcierge, type VoiceBookingAction } from '../../hooks/useVoiceConcierge';
 
 interface Message {
@@ -36,8 +40,10 @@ interface Message {
 }
 
 export const FloatingChatbotWidget: React.FC = () => {
+  const { user, isLoading: isAuthLoading } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const location = useLocation();
 
   // Active property context (if viewing a specific property page, otherwise platform-wide)
@@ -145,6 +151,13 @@ export const FloatingChatbotWidget: React.FC = () => {
     }
   }, [messages, loading, isOpen, liveUserTranscript, liveAssistantTranscript]);
 
+  // Terminate live voice call if user logs out
+  useEffect(() => {
+    if (!user && isVoiceActive) {
+      endVoiceCall();
+    }
+  }, [user, isVoiceActive, endVoiceCall]);
+
   const suggestedPrompts = [
     'Which hotels are available on the marketplace?',
     'Tell me about Milli Dorms rooms and amenities',
@@ -208,12 +221,19 @@ export const FloatingChatbotWidget: React.FC = () => {
     }
   };
 
+  const handleOpenWidget = () => {
+    setIsOpen(true);
+    if (!user && !isAuthLoading) {
+      setIsAuthModalOpen(true);
+    }
+  };
+
   return (
     <aside aria-label="Virtual Concierge Assistant" className="fixed bottom-6 right-6 z-[9999] print:hidden">
       {/* Floating Launcher Button */}
       {!isOpen && (
         <button
-          onClick={() => setIsOpen(true)}
+          onClick={handleOpenWidget}
           className="group relative flex items-center gap-3 bg-gradient-to-r from-emerald-950 via-emerald-800 to-emerald-950 text-white pl-4 pr-5 py-3.5 rounded-full shadow-2xl hover:shadow-emerald-900/40 hover:scale-105 active:scale-95 transition-all duration-300 border border-emerald-600/30 cursor-pointer"
         >
           <div className="relative">
@@ -297,6 +317,43 @@ export const FloatingChatbotWidget: React.FC = () => {
               </button>
             </div>
           )}
+
+          {/* Authenticated Guest Linking Pill */}
+          {user && (
+            <div className="bg-emerald-50/90 px-4 py-1.5 border-b border-emerald-100 flex items-center justify-between text-[10px] text-emerald-900 shrink-0">
+              <div className="flex items-center gap-1.5 truncate">
+                <UserCheck className="w-3 h-3 text-emerald-700 shrink-0" />
+                <span className="truncate">
+                  Signed in as <strong>{user.fullName}</strong> · Bookings linked to My Reservations
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Guest Sign-In Gate if unauthenticated */}
+          {!user ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-[#FAFBF9] space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-center shadow-xs">
+                <Lock className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5 max-w-xs">
+                <h4 className="font-serif text-base font-semibold text-slate-900">
+                  Sign in to Access AI & Voice Concierge
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Please sign in or create a guest account first so any reservation you book via chat or voice automatically appears under <strong>My Reservations</strong> for hotel approval.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="px-5 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+              >
+                Sign In / Create Account
+              </button>
+            </div>
+          ) : (
+            <>
 
           {/* Phase 10: Inline Live Voice Concierge Bar */}
           {(isVoiceActive || voiceStatus === 'ERROR') && (
@@ -557,8 +614,22 @@ export const FloatingChatbotWidget: React.FC = () => {
               </button>
             </form>
           </div>
+            </>
+          )}
         </div>
       )}
+
+      {/* Concierge Auth Gate Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={() => {
+          setIsAuthModalOpen(false);
+          setIsOpen(true);
+        }}
+        title="Sign in to chat & book with Concierge"
+        subtitle="Sign in so your text and voice reservations automatically appear under My Reservations."
+      />
     </aside>
   );
 };
