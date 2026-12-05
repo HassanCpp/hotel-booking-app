@@ -18,6 +18,9 @@ import {
   Volume2,
   Lock,
   UserCheck,
+  ShieldCheck,
+  Square,
+  Hand,
 } from 'lucide-react';
 import { KnowledgeApi, type RagCitation } from '../../api/knowledge';
 import { api } from '../../api/client';
@@ -79,17 +82,35 @@ export const FloatingChatbotWidget: React.FC = () => {
       toolCallsMade?: string[];
       bookingAction?: VoiceBookingAction;
     }) => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `voice-${turn.role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          role: turn.role,
-          content: turn.content,
-          toolCallsMade: turn.toolCallsMade,
-          bookingAction: turn.bookingAction,
-          timestamp: new Date(),
-        },
-      ]);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        // Coalesce consecutive user voice fragments from the same turn into one message bubble
+        if (
+          turn.role === 'user' &&
+          last &&
+          last.role === 'user' &&
+          last.id.startsWith('voice-user-') &&
+          Date.now() - new Date(last.timestamp).getTime() <= 20000
+        ) {
+          const merged = `${last.content} ${turn.content}`.trim();
+          return [
+            ...prev.slice(0, -1),
+            { ...last, content: merged, timestamp: new Date() },
+          ];
+        }
+
+        return [
+          ...prev,
+          {
+            id: `voice-${turn.role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            role: turn.role,
+            content: turn.content,
+            toolCallsMade: turn.toolCallsMade,
+            bookingAction: turn.bookingAction,
+            timestamp: new Date(),
+          },
+        ];
+      });
     },
     []
   );
@@ -98,12 +119,20 @@ export const FloatingChatbotWidget: React.FC = () => {
     voiceStatus,
     isVoiceActive,
     isMuted,
+    turnMode,
+    noiseGuard,
+    isPushToTalkActive,
     activeToolName,
     liveUserTranscript,
     liveAssistantTranscript,
     voiceError,
     startVoiceCall,
     toggleMute,
+    setTurnMode,
+    setNoiseGuard,
+    startPushToTalk,
+    stopPushToTalk,
+    interruptAssistant,
     endVoiceCall,
   } = useVoiceConcierge({
     sessionId,
@@ -382,19 +411,39 @@ export const FloatingChatbotWidget: React.FC = () => {
                   <div className="min-w-0">
                     <span className="text-[11px] font-semibold block truncate">
                       {voiceStatus === 'CONNECTING' && 'Connecting Voice Concierge (Marin)...'}
-                      {voiceStatus === 'LISTENING' && (isMuted ? 'Mic Muted — Marin Paused' : 'Voice Live — Speak naturally')}
+                      {voiceStatus === 'LISTENING' &&
+                        (isMuted
+                          ? 'Mic Muted — Marin Paused'
+                          : turnMode === 'PUSH_TO_TALK'
+                          ? isPushToTalkActive
+                            ? 'Listening — Release when done'
+                            : 'Hold-to-Talk Ready (Noise Blocked)'
+                          : 'Voice Live — Speak naturally')}
                       {voiceStatus === 'SPEAKING' && 'Marin is speaking...'}
                       {voiceStatus === 'TOOL_RUNNING' && `Checking ${activeToolName || 'live hotel system'}...`}
                       {voiceStatus === 'ERROR' && 'Voice Connection Issue'}
                     </span>
                     <span className="text-[9.5px] font-mono text-emerald-300/80 block truncate">
-                      WebRTC Realtime · Marin · Tool-Connected
+                      {turnMode === 'PUSH_TO_TALK'
+                        ? 'Hold-to-Talk · Marin · Zero Noise Trigger'
+                        : `Smart VAD${noiseGuard ? ' + Noise Shield' : ''} · Marin`}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {isVoiceActive && (
+                  {voiceStatus === 'SPEAKING' && (
+                    <button
+                      type="button"
+                      onClick={interruptAssistant}
+                      className="px-2 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                      title="Stop Marin speaking so you can talk"
+                    >
+                      <Square className="w-2.5 h-2.5 fill-current" />
+                      <span>Stop</span>
+                    </button>
+                  )}
+                  {isVoiceActive && turnMode === 'HANDS_FREE' && (
                     <button
                       type="button"
                       onClick={toggleMute}
@@ -419,6 +468,69 @@ export const FloatingChatbotWidget: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Voice Controls Row: Turn Mode + Noise Shield / Hold-to-Talk */}
+              {isVoiceActive && (
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                  <div className="flex items-center gap-1 bg-black/25 p-0.5 rounded-lg border border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setTurnMode('HANDS_FREE')}
+                      className={`px-2 py-0.5 rounded-md text-[9.5px] font-medium transition-colors cursor-pointer ${
+                        turnMode === 'HANDS_FREE'
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      Smart VAD
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTurnMode('PUSH_TO_TALK')}
+                      className={`px-2 py-0.5 rounded-md text-[9.5px] font-medium transition-colors cursor-pointer ${
+                        turnMode === 'PUSH_TO_TALK'
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      Hold to Talk
+                    </button>
+                  </div>
+
+                  {turnMode === 'HANDS_FREE' ? (
+                    <button
+                      type="button"
+                      onClick={() => setNoiseGuard(!noiseGuard)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[9.5px] transition-colors cursor-pointer ${
+                        noiseGuard
+                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                          : 'bg-white/5 border-white/15 text-slate-300'
+                      }`}
+                      title="Noise Shield pauses the mic while Marin speaks so notifications and speaker echo never interrupt"
+                    >
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>Noise Shield: {noiseGuard ? 'ON' : 'OFF'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onPointerDown={startPushToTalk}
+                      onPointerUp={stopPushToTalk}
+                      onPointerCancel={stopPushToTalk}
+                      onPointerLeave={stopPushToTalk}
+                      disabled={voiceStatus === 'TOOL_RUNNING' || voiceStatus === 'CONNECTING'}
+                      className={`flex-1 max-w-[180px] inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-[10px] font-semibold select-none touch-none transition-all cursor-pointer disabled:opacity-50 ${
+                        isPushToTalkActive
+                          ? 'bg-emerald-500 text-emerald-950 ring-2 ring-emerald-300'
+                          : 'bg-white/15 hover:bg-white/25 text-white border border-white/20'
+                      }`}
+                    >
+                      <Hand className="w-3 h-3" />
+                      <span>{isPushToTalkActive ? 'Speaking... Release to Send' : 'Hold to Speak'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {voiceError && (
                 <p className="text-[10px] text-rose-300 bg-rose-950/60 border border-rose-500/30 rounded-lg px-2.5 py-1">
@@ -588,10 +700,13 @@ export const FloatingChatbotWidget: React.FC = () => {
                   if (isVoiceActive) {
                     endVoiceCall();
                   } else {
-                    const history = messages.slice(-6).map((m) => ({
-                      role: m.role,
-                      content: m.content,
-                    }));
+                    const history = messages
+                      .filter((m) => m.id !== 'welcome')
+                      .slice(-4)
+                      .map((m) => ({
+                        role: m.role,
+                        content: m.content,
+                      }));
                     startVoiceCall(history);
                   }
                 }}

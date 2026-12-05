@@ -332,4 +332,18 @@ export const KnowledgeApi = {
   }): Promise<void> {
     await api.post('/marketplace/voice/log', params);
   },
+
+  async gateVoiceTurn(params: {
+    transcript: string;
+    history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    propertyId?: string;
+    sessionId?: string;
+  }): Promise<{
+    allowed: boolean;
+    route: string;
+    refusalText?: string;
+  }> {
+    const res = await api.post('/marketplace/voice/gate', params);
+    return res.data.data;
+  },
 };
