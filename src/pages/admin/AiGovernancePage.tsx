@@ -622,6 +622,11 @@ export const AiGovernancePage: React.FC = () => {
                           <div className="font-mono text-xs font-semibold text-slate-800 flex items-center gap-1.5">
                             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                             <span>{sess.sessionId.slice(0, 16)}...</span>
+                            {sess.channel === 'VOICE' && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                VOICE
+                              </span>
+                            )}
                           </div>
                           <div className="text-[10px] font-mono text-slate-400 flex items-center gap-1 mt-0.5">
                             <Globe className="w-3 h-3 text-slate-400" />

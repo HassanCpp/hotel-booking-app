@@ -102,6 +102,7 @@ export interface ChatSessionMessageItem {
 export interface ChatSessionItem {
   _id: string;
   sessionId: string;
+  channel?: 'TEXT' | 'VOICE';
   guestId?: {
     _id: string;
     fullName: string;
@@ -280,5 +281,55 @@ export const KnowledgeApi = {
       sessionId,
     });
     return res.data.data;
+  },
+
+  // Phase 10: OpenAI Realtime WebRTC Voice AI Concierge
+  async createVoiceSession(
+    propertyId?: string,
+    sessionId?: string
+  ): Promise<{
+    ephemeralKey: string;
+    expiresAt?: number;
+    sessionId: string;
+    model: string;
+    voice: string;
+    propertyId?: string;
+    propertyName: string;
+  }> {
+    const res = await api.post('/marketplace/voice/session', {
+      propertyId,
+      sessionId,
+    });
+    return res.data.data;
+  },
+
+  async executeVoiceTool(
+    toolName: string,
+    argumentsJson: string | Record<string, any>,
+    sessionId?: string
+  ): Promise<{
+    toolName: string;
+    output: string;
+    bookingAction?: {
+      type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+      data?: any;
+    };
+    latencyMs: number;
+  }> {
+    const res = await api.post('/marketplace/voice/tool', {
+      toolName,
+      arguments: argumentsJson,
+      sessionId,
+    });
+    return res.data.data;
+  },
+
+  async logVoiceTurn(params: {
+    sessionId: string;
+    role: 'user' | 'assistant';
+    content: string;
+    propertyId?: string;
+  }): Promise<void> {
+    await api.post('/marketplace/voice/log', params);
   },
 };
