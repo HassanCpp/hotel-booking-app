@@ -286,7 +286,12 @@ export const KnowledgeApi = {
   // Phase 10: OpenAI Realtime WebRTC Voice AI Concierge
   async createVoiceSession(
     propertyId?: string,
-    sessionId?: string
+    sessionId?: string,
+    options?: {
+      turnMode?: 'HANDS_FREE' | 'PUSH_TO_TALK';
+      noiseReduction?: 'near_field' | 'far_field' | 'none';
+      interruptResponse?: boolean;
+    }
   ): Promise<{
     ephemeralKey: string;
     expiresAt?: number;
@@ -299,7 +304,19 @@ export const KnowledgeApi = {
     const res = await api.post('/marketplace/voice/session', {
       propertyId,
       sessionId,
+      turnMode: options?.turnMode,
+      noiseReduction: options?.noiseReduction,
+      interruptResponse: options?.interruptResponse,
     });
+    return res.data.data;
+  },
+
+  async getVoiceContextUpdate(propertyId?: string): Promise<{
+    propertyId?: string;
+    propertyName: string;
+    instructions: string;
+  }> {
+    const res = await api.post('/marketplace/voice/context', { propertyId });
     return res.data.data;
   },
 
@@ -337,6 +354,7 @@ export const KnowledgeApi = {
     transcript: string;
     history?: Array<{ role: 'user' | 'assistant'; content: string }>;
     propertyId?: string;
+    propertyName?: string;
     sessionId?: string;
   }): Promise<{
     allowed: boolean;

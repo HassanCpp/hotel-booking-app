@@ -127,6 +127,7 @@ export const FloatingChatbotWidget: React.FC = () => {
     liveAssistantTranscript,
     voiceError,
     startVoiceCall,
+    syncExternalTurn,
     toggleMute,
     setTurnMode,
     setNoiseGuard,
@@ -137,6 +138,7 @@ export const FloatingChatbotWidget: React.FC = () => {
   } = useVoiceConcierge({
     sessionId,
     propertyId: currentProperty ? currentProperty.id : undefined,
+    propertyName: currentProperty ? currentProperty.name : undefined,
     onTranscriptCommit: handleVoiceTranscriptCommit,
   });
 
@@ -233,6 +235,12 @@ export const FloatingChatbotWidget: React.FC = () => {
       };
 
       setMessages((prev) => [...prev, botMsg]);
+
+      // Keep active WebRTC voice session and domain gate in sync with typed chat turns
+      if (isVoiceActive) {
+        syncExternalTurn('user', textToSend);
+        syncExternalTurn('assistant', res.answer);
+      }
     } catch (err: any) {
       setMessages((prev) => [
         ...prev,
@@ -393,7 +401,7 @@ export const FloatingChatbotWidget: React.FC = () => {
                     className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
                       voiceStatus === 'SPEAKING'
                         ? 'bg-emerald-500/25 text-emerald-300 ring-2 ring-emerald-400/50 animate-pulse'
-                        : voiceStatus === 'TOOL_RUNNING'
+                        : voiceStatus === 'TOOL_RUNNING' || voiceStatus === 'THINKING'
                         ? 'bg-amber-500/25 text-amber-300 animate-spin'
                         : voiceStatus === 'ERROR'
                         ? 'bg-rose-500/25 text-rose-300'
@@ -402,7 +410,7 @@ export const FloatingChatbotWidget: React.FC = () => {
                   >
                     {voiceStatus === 'SPEAKING' ? (
                       <Volume2 className="w-3.5 h-3.5" />
-                    ) : voiceStatus === 'TOOL_RUNNING' ? (
+                    ) : voiceStatus === 'TOOL_RUNNING' || voiceStatus === 'THINKING' ? (
                       <RefreshCw className="w-3.5 h-3.5" />
                     ) : (
                       <Mic className="w-3.5 h-3.5" />
@@ -418,26 +426,32 @@ export const FloatingChatbotWidget: React.FC = () => {
                           ? isPushToTalkActive
                             ? 'Listening — Release when done'
                             : 'Hold-to-Talk Ready (Noise Blocked)'
-                          : 'Voice Live — Speak naturally')}
-                      {voiceStatus === 'SPEAKING' && 'Marin is speaking...'}
+                          : 'Listening — Go ahead and speak')}
+                      {voiceStatus === 'THINKING' && 'Marin is thinking...'}
+                      {voiceStatus === 'SPEAKING' &&
+                        (turnMode === 'HANDS_FREE' && !noiseGuard
+                          ? 'Marin is speaking — speak anytime to interrupt'
+                          : 'Marin is speaking...')}
                       {voiceStatus === 'TOOL_RUNNING' && `Checking ${activeToolName || 'live hotel system'}...`}
                       {voiceStatus === 'ERROR' && 'Voice Connection Issue'}
                     </span>
                     <span className="text-[9.5px] font-mono text-emerald-300/80 block truncate">
                       {turnMode === 'PUSH_TO_TALK'
                         ? 'Hold-to-Talk · Marin · Zero Noise Trigger'
-                        : `Smart VAD${noiseGuard ? ' + Noise Shield' : ''} · Marin`}
+                        : noiseGuard
+                        ? 'Smart VAD + Noise Shield · Marin'
+                        : 'Smart VAD · Barge-In Active · Marin'}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {voiceStatus === 'SPEAKING' && (
+                  {(voiceStatus === 'SPEAKING' || voiceStatus === 'THINKING') && (
                     <button
                       type="button"
                       onClick={interruptAssistant}
                       className="px-2 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Stop Marin speaking so you can talk"
+                      title="Stop Marin so you can speak"
                     >
                       <Square className="w-2.5 h-2.5 fill-current" />
                       <span>Stop</span>
@@ -506,7 +520,7 @@ export const FloatingChatbotWidget: React.FC = () => {
                           ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
                           : 'bg-white/5 border-white/15 text-slate-300'
                       }`}
-                      title="Noise Shield pauses the mic while Marin speaks so notifications and speaker echo never interrupt"
+                      title="Noise Shield: OFF lets you interrupt Marin anytime by speaking; ON mutes the mic while Marin speaks for loud speakers or noisy rooms"
                     >
                       <ShieldCheck className="w-3 h-3" />
                       <span>Noise Shield: {noiseGuard ? 'ON' : 'OFF'}</span>
@@ -514,10 +528,26 @@ export const FloatingChatbotWidget: React.FC = () => {
                   ) : (
                     <button
                       type="button"
-                      onPointerDown={startPushToTalk}
-                      onPointerUp={stopPushToTalk}
+                      onPointerDown={(e) => {
+                        try {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                        } catch {
+                          // fallback if pointer capture unsupported
+                        }
+                        startPushToTalk();
+                      }}
+                      onPointerUp={(e) => {
+                        try {
+                          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                            e.currentTarget.releasePointerCapture(e.pointerId);
+                          }
+                        } catch {
+                          // ignore
+                        }
+                        stopPushToTalk();
+                      }}
                       onPointerCancel={stopPushToTalk}
-                      onPointerLeave={stopPushToTalk}
+                      onLostPointerCapture={stopPushToTalk}
                       disabled={voiceStatus === 'TOOL_RUNNING' || voiceStatus === 'CONNECTING'}
                       className={`flex-1 max-w-[180px] inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-[10px] font-semibold select-none touch-none transition-all cursor-pointer disabled:opacity-50 ${
                         isPushToTalkActive

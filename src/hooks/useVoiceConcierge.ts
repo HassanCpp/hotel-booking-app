@@ -1,15 +1,21 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { KnowledgeApi } from '../api/knowledge';
+import {
+  isValidSpokenTranscript,
+  type VoiceTurnMode,
+} from '../utils/voiceTranscriptFilter';
+
+export type { VoiceTurnMode };
+export { isValidSpokenTranscript };
 
 export type VoiceStatus =
   | 'IDLE'
   | 'CONNECTING'
   | 'LISTENING'
+  | 'THINKING'
   | 'SPEAKING'
   | 'TOOL_RUNNING'
   | 'ERROR';
-
-export type VoiceTurnMode = 'HANDS_FREE' | 'PUSH_TO_TALK';
 
 export interface VoiceBookingAction {
   type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
@@ -19,6 +25,7 @@ export interface VoiceBookingAction {
 interface UseVoiceConciergeOptions {
   sessionId: string;
   propertyId?: string;
+  propertyName?: string;
   onTranscriptCommit: (turn: {
     role: 'user' | 'assistant';
     content: string;
@@ -28,67 +35,25 @@ interface UseVoiceConciergeOptions {
 }
 
 const TOOL_EXECUTION_TIMEOUT_MS = 25000;
-const GATE_TIMEOUT_MS = 3000;
-const MIC_REOPEN_DELAY_MS = 180;
-const HESITATION_FILLERS = new Set([
-  'mhm',
-  'mm',
-  'hmm',
-  'hm',
-  'uh',
-  'um',
-  'erm',
-  'ah',
-  'eh',
-  'uh-huh',
-  'uhuh',
-  'uh huh',
-]);
-
-/**
- * Filters empty transcriptions, stray single letters, hesitation noises, and ASR tags.
- */
-function isValidSpokenTranscript(rawTranscript: string, durationMs: number, mode: VoiceTurnMode): boolean {
-  const cleaned = rawTranscript.trim();
-  if (!cleaned) return false;
-
-  // Reject pure punctuation / musical notes / symbols
-  if (/^[\s\p{P}\p{S}]+$/u.test(cleaned)) return false;
-
-  // Reject pure bracketed or parenthesized non-speech tags like [Music], [Silence], (sigh)
-  if (/^(\[[^\]]+\]|\([^)]+\)|<[^>]+>)+$/i.test(cleaned)) return false;
-
-  // Reject stray single-character artifacts (e.g., "S", "A", "I")
-  const alnumOnly = cleaned.replace(/[^\p{L}\p{N}]/gu, '');
-  if (alnumOnly.length <= 1) return false;
-
-  // Reject standalone ambient hesitation fillers like "Mhm.", "Hmm", "Uh" in hands-free mode
-  const normalizedLower = cleaned
-    .toLowerCase()
-    .replace(/[\p{P}\p{S}]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (mode === 'HANDS_FREE' && HESITATION_FILLERS.has(normalizedLower)) {
-    return false;
-  }
-
-  // In hands-free mode, ignore ultra-brief sub-220ms transient clicks/dings with <=2 chars
-  if (mode === 'HANDS_FREE' && durationMs > 0 && durationMs < 220 && alnumOnly.length <= 2) {
-    return false;
-  }
-
-  return true;
-}
+const GATE_TIMEOUT_MS = 2800;
+const MIC_REOPEN_DELAY_MS = 450;
+const PTT_TAIL_DELAY_MS = 260;
+const AUDIO_START_GRACE_MS = 350;
+const SPEAKING_WATCHDOG_MS = 35000;
+const TRANSCRIPTION_WAIT_TIMEOUT_MS = 4500;
+const DISCONNECT_GRACE_MS = 4000;
 
 export function useVoiceConcierge({
   sessionId,
   propertyId,
+  propertyName,
   onTranscriptCommit,
 }: UseVoiceConciergeOptions) {
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>('IDLE');
   const [isMuted, setIsMuted] = useState(false);
   const [turnMode, setTurnModeState] = useState<VoiceTurnMode>('HANDS_FREE');
-  const [noiseGuard, setNoiseGuardState] = useState(true);
+  // Barge-in is ON by default (noiseGuard = false); users on loud speakers can toggle Noise Shield ON
+  const [noiseGuard, setNoiseGuardState] = useState(false);
   const [isPushToTalkActive, setIsPushToTalkActive] = useState(false);
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [liveUserTranscript, setLiveUserTranscript] = useState('');
@@ -99,21 +64,45 @@ export function useVoiceConcierge({
   const dcRef = useRef<RTCDataChannel | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const activeSessionIdRef = useRef<string>(sessionId);
+  const propertyIdRef = useRef<string | undefined>(propertyId);
+  const propertyNameRef = useRef<string | undefined>(propertyName);
+  const lastSyncedPropertyIdRef = useRef<string | undefined>(propertyId);
+
+  useEffect(() => {
+    propertyIdRef.current = propertyId;
+    propertyNameRef.current = propertyName;
+  }, [propertyId, propertyName]);
 
   // Authoritative refs to prevent stale closures inside WebRTC callbacks
   const voiceStatusRef = useRef<VoiceStatus>('IDLE');
   const isMutedRef = useRef<boolean>(false);
   const turnModeRef = useRef<VoiceTurnMode>('HANDS_FREE');
-  const noiseGuardRef = useRef<boolean>(true);
+  const noiseGuardRef = useRef<boolean>(false);
   const isPushToTalkActiveRef = useRef<boolean>(false);
-  const isToolRunningRef = useRef<boolean>(false);
+  const isClosingIntentionallyRef = useRef<boolean>(false);
+
+  // Response, audio playback, gating, and parallel tool orchestration refs
+  const activeToolCountRef = useRef<number>(0);
+  const pendingToolCallIdsRef = useRef<Set<string>>(new Set());
+  const needsResponseAfterToolsRef = useRef<boolean>(false);
   const isAudioPlayingRef = useRef<boolean>(false);
+  const isGatingRef = useRef<boolean>(false);
+  const responseHadAudioRef = useRef<boolean>(false);
   const activeResponseIdRef = useRef<string | null>(null);
   const activeToolNameRef = useRef<string | null>(null);
   const speechStartedAtRef = useRef<number>(0);
-  const micReopenTimerRef = useRef<number | null>(null);
   const gateSeqRef = useRef<number>(0);
   const recentTurnsRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
+  const lastAssistantSpeechRef = useRef<{ text: string; endedAt: number }>({ text: '', endedAt: 0 });
+
+  // Timers
+  const micReopenTimerRef = useRef<number | null>(null);
+  const pttTailTimerRef = useRef<number | null>(null);
+  const audioStartGraceTimerRef = useRef<number | null>(null);
+  const speakingWatchdogTimerRef = useRef<number | null>(null);
+  const transcriptionWaitTimerRef = useRef<number | null>(null);
+  const disconnectGraceTimerRef = useRef<number | null>(null);
 
   // Per-turn transcript & tool tracking
   const pendingToolsRef = useRef<string[]>([]);
@@ -125,13 +114,41 @@ export function useVoiceConcierge({
   const seenAssistantItemIdsRef = useRef<Set<string>>(new Set());
 
   const onTranscriptCommitRef = useRef(onTranscriptCommit);
-  onTranscriptCommitRef.current = onTranscriptCommit;
+  useEffect(() => {
+    onTranscriptCommitRef.current = onTranscriptCommit;
+  }, [onTranscriptCommit]);
 
-  const clearMicReopenTimer = useCallback(() => {
-    if (micReopenTimerRef.current !== null) {
-      window.clearTimeout(micReopenTimerRef.current);
-      micReopenTimerRef.current = null;
+  const clearTimer = (ref: React.MutableRefObject<number | null>) => {
+    if (ref.current !== null) {
+      window.clearTimeout(ref.current);
+      ref.current = null;
     }
+  };
+
+  const clearAllTimers = useCallback(() => {
+    clearTimer(micReopenTimerRef);
+    clearTimer(pttTailTimerRef);
+    clearTimer(audioStartGraceTimerRef);
+    clearTimer(speakingWatchdogTimerRef);
+    clearTimer(transcriptionWaitTimerRef);
+    clearTimer(disconnectGraceTimerRef);
+  }, []);
+
+  const sendDataEvent = useCallback((payload: Record<string, any>): boolean => {
+    const dc = dcRef.current;
+    if (dc && dc.readyState === 'open') {
+      dc.send(JSON.stringify(payload));
+      return true;
+    }
+    return false;
+  }, []);
+
+  const setMicTracksEnabled = useCallback((enabled: boolean) => {
+    const stream = micStreamRef.current;
+    if (!stream) return;
+    stream.getAudioTracks().forEach((track) => {
+      track.enabled = enabled;
+    });
   }, []);
 
   const syncMicTrackEnabled = useCallback(
@@ -139,44 +156,60 @@ export function useVoiceConcierge({
       const stream = micStreamRef.current;
       if (!stream) return;
 
-      const blockedBySpeechOrTool =
+      const isConnectPending =
+        voiceStatusRef.current === 'CONNECTING' ||
+        voiceStatusRef.current === 'IDLE' ||
+        voiceStatusRef.current === 'ERROR';
+
+      const blockedByBusyState =
         turnModeRef.current === 'HANDS_FREE' &&
         noiseGuardRef.current &&
         (isAudioPlayingRef.current ||
-          isToolRunningRef.current ||
+          isGatingRef.current ||
+          activeToolCountRef.current > 0 ||
+          activeResponseIdRef.current !== null ||
+          voiceStatusRef.current === 'THINKING' ||
           voiceStatusRef.current === 'SPEAKING' ||
           voiceStatusRef.current === 'TOOL_RUNNING');
 
       const shouldEnable =
+        !isConnectPending &&
         !isMutedRef.current &&
         (turnModeRef.current === 'PUSH_TO_TALK'
           ? isPushToTalkActiveRef.current
-          : !blockedBySpeechOrTool);
+          : !blockedByBusyState);
 
-      clearMicReopenTimer();
+      clearTimer(micReopenTimerRef);
 
       if (!shouldEnable) {
-        stream.getAudioTracks().forEach((track) => {
-          track.enabled = false;
-        });
+        setMicTracksEnabled(false);
         return;
       }
 
-      if (delayReopen && turnModeRef.current === 'HANDS_FREE') {
+      if (delayReopen && turnModeRef.current === 'HANDS_FREE' && noiseGuardRef.current) {
         micReopenTimerRef.current = window.setTimeout(() => {
-          micStreamRef.current?.getAudioTracks().forEach((track) => {
-            track.enabled = !isMutedRef.current;
-          });
           micReopenTimerRef.current = null;
+          // Re-verify session is still free and listening before reopening mic
+          const stillReady =
+            !isMutedRef.current &&
+            turnModeRef.current === 'HANDS_FREE' &&
+            voiceStatusRef.current === 'LISTENING' &&
+            !isAudioPlayingRef.current &&
+            !isGatingRef.current &&
+            activeToolCountRef.current === 0 &&
+            activeResponseIdRef.current === null;
+          if (!stillReady) return;
+
+          // Flush any residual echo/silence sitting in OpenAI's server input buffer before listening
+          sendDataEvent({ type: 'input_audio_buffer.clear' });
+          setMicTracksEnabled(true);
         }, MIC_REOPEN_DELAY_MS);
         return;
       }
 
-      stream.getAudioTracks().forEach((track) => {
-        track.enabled = true;
-      });
+      setMicTracksEnabled(true);
     },
-    [clearMicReopenTimer]
+    [sendDataEvent, setMicTracksEnabled]
   );
 
   const updateVoiceStatus = useCallback(
@@ -189,7 +222,7 @@ export function useVoiceConcierge({
   );
 
   const cleanupConnection = useCallback(() => {
-    clearMicReopenTimer();
+    clearAllTimers();
 
     try {
       dcRef.current?.close();
@@ -218,8 +251,12 @@ export function useVoiceConcierge({
 
     gateSeqRef.current += 1;
     recentTurnsRef.current = [];
-    isToolRunningRef.current = false;
+    activeToolCountRef.current = 0;
+    pendingToolCallIdsRef.current.clear();
+    needsResponseAfterToolsRef.current = false;
     isAudioPlayingRef.current = false;
+    isGatingRef.current = false;
+    responseHadAudioRef.current = false;
     activeResponseIdRef.current = null;
     activeToolNameRef.current = null;
     speechStartedAtRef.current = 0;
@@ -231,6 +268,7 @@ export function useVoiceConcierge({
     handledCallIdsRef.current.clear();
     seenUserItemIdsRef.current.clear();
     seenAssistantItemIdsRef.current.clear();
+    lastAssistantSpeechRef.current = { text: '', endedAt: 0 };
 
     setIsPushToTalkActive(false);
     setLiveUserTranscript('');
@@ -238,25 +276,45 @@ export function useVoiceConcierge({
     setActiveToolName(null);
     isMutedRef.current = false;
     setIsMuted(false);
-  }, [clearMicReopenTimer]);
+  }, [clearAllTimers]);
 
   useEffect(() => {
     return () => {
+      isClosingIntentionallyRef.current = true;
       cleanupConnection();
     };
   }, [cleanupConnection]);
 
-  const sendDataEvent = useCallback((payload: Record<string, any>): boolean => {
-    const dc = dcRef.current;
-    if (dc && dc.readyState === 'open') {
-      dc.send(JSON.stringify(payload));
-      return true;
-    }
-    return false;
-  }, []);
+  // Keep OpenAI Realtime instructions synchronized if the guest navigates to another property mid-call
+  useEffect(() => {
+    const isConnected =
+      dcRef.current?.readyState === 'open' &&
+      voiceStatusRef.current !== 'IDLE' &&
+      voiceStatusRef.current !== 'ERROR' &&
+      voiceStatusRef.current !== 'CONNECTING';
+
+    if (!isConnected || propertyId === lastSyncedPropertyIdRef.current) return;
+    lastSyncedPropertyIdRef.current = propertyId;
+
+    KnowledgeApi.getVoiceContextUpdate(propertyId)
+      .then((ctx) => {
+        if (dcRef.current?.readyState !== 'open') return;
+        propertyNameRef.current = ctx.propertyName;
+        sendDataEvent({
+          type: 'session.update',
+          session: {
+            type: 'realtime',
+            instructions: ctx.instructions,
+          },
+        });
+      })
+      .catch(() => {
+        // Ignore transient context update errors
+      });
+  }, [propertyId, sendDataEvent]);
 
   const commitAssistantTurn = useCallback(
-    (rawText: string, dedupKey: string | undefined, activeSessionId: string, activePropertyId?: string) => {
+    (rawText: string, dedupKey: string | undefined, activeSessionId: string) => {
       const finalText = rawText.trim();
       if (!finalText) return;
       if (dedupKey && seenAssistantItemIdsRef.current.has(dedupKey)) return;
@@ -267,6 +325,7 @@ export function useVoiceConcierge({
       pendingToolsRef.current = [];
       pendingActionRef.current = undefined;
 
+      lastAssistantSpeechRef.current = { text: finalText, endedAt: Date.now() };
       recentTurnsRef.current = [
         ...recentTurnsRef.current.slice(-5),
         { role: 'assistant', content: finalText },
@@ -283,41 +342,141 @@ export function useVoiceConcierge({
         sessionId: activeSessionId,
         role: 'assistant',
         content: finalText,
-        propertyId: activePropertyId,
+        propertyId: propertyIdRef.current,
       }).catch(() => {});
     },
     []
   );
 
+  const maybeDispatchPostToolResponse = useCallback(() => {
+    if (
+      needsResponseAfterToolsRef.current &&
+      activeToolCountRef.current === 0 &&
+      pendingToolCallIdsRef.current.size === 0 &&
+      activeResponseIdRef.current === null
+    ) {
+      needsResponseAfterToolsRef.current = false;
+      updateVoiceStatus('THINKING');
+      const sentCreate = sendDataEvent({ type: 'response.create' });
+      if (!sentCreate) {
+        updateVoiceStatus('LISTENING', true);
+      }
+    }
+  }, [sendDataEvent, updateVoiceStatus]);
+
   const handleServerEvent = useCallback(
-    async (event: any, activeSessionId: string, activePropertyId?: string) => {
+    async (event: any, activeSessionId: string) => {
       if (!event || !event.type) return;
 
       switch (event.type) {
-        case 'input_audio_buffer.speech_started':
-          gateSeqRef.current += 1;
+        case 'input_audio_buffer.speech_started': {
+          const canBargeIn = turnModeRef.current === 'HANDS_FREE' && !noiseGuardRef.current;
+
+          // Under Noise Shield, ignore spurious speech events while Marin is busy
+          if (
+            !canBargeIn &&
+            (isAudioPlayingRef.current ||
+              activeToolCountRef.current > 0 ||
+              activeResponseIdRef.current !== null ||
+              isGatingRef.current)
+          ) {
+            break;
+          }
+
+          // Natural voice barge-in: user spoke while Marin was answering -> stop Marin immediately & listen
+          if (
+            canBargeIn &&
+            (isAudioPlayingRef.current ||
+              activeResponseIdRef.current !== null ||
+              voiceStatusRef.current === 'SPEAKING')
+          ) {
+            clearTimer(audioStartGraceTimerRef);
+            clearTimer(speakingWatchdogTimerRef);
+            clearTimer(transcriptionWaitTimerRef);
+
+            if (activeResponseIdRef.current !== null) {
+              sendDataEvent({ type: 'response.cancel' });
+            }
+            sendDataEvent({ type: 'output_audio_buffer.clear' });
+
+            // Preserve what Marin was saying so echo-guard can still detect speaker feedback
+            if (assistantTranscriptRef.current.trim()) {
+              lastAssistantSpeechRef.current = {
+                text: assistantTranscriptRef.current.trim(),
+                endedAt: Date.now(),
+              };
+            } else {
+              lastAssistantSpeechRef.current = {
+                ...lastAssistantSpeechRef.current,
+                endedAt: Date.now(),
+              };
+            }
+
+            isAudioPlayingRef.current = false;
+            responseHadAudioRef.current = false;
+            activeResponseIdRef.current = null;
+            setLiveAssistantTranscript('');
+          }
+
           speechStartedAtRef.current = Date.now();
-          if (!isToolRunningRef.current && !isAudioPlayingRef.current) {
+          setLiveUserTranscript('');
+          if (activeToolCountRef.current === 0) {
             updateVoiceStatus('LISTENING');
           }
-          setLiveUserTranscript('');
+          break;
+        }
+
+        case 'input_audio_buffer.speech_stopped':
+          if (
+            turnModeRef.current === 'HANDS_FREE' &&
+            !isAudioPlayingRef.current &&
+            activeToolCountRef.current === 0 &&
+            activeResponseIdRef.current === null
+          ) {
+            // Immediately signal processing so the user knows Marin heard them and won't repeat
+            updateVoiceStatus('THINKING');
+            // Safety recovery if server noise reduction drops a tiny snippet without emitting a transcription event
+            clearTimer(transcriptionWaitTimerRef);
+            transcriptionWaitTimerRef.current = window.setTimeout(() => {
+              transcriptionWaitTimerRef.current = null;
+              if (
+                voiceStatusRef.current === 'THINKING' &&
+                !isGatingRef.current &&
+                !isAudioPlayingRef.current &&
+                activeResponseIdRef.current === null &&
+                activeToolCountRef.current === 0
+              ) {
+                updateVoiceStatus('LISTENING', true);
+              }
+            }, TRANSCRIPTION_WAIT_TIMEOUT_MS);
+          }
           break;
 
         case 'conversation.item.input_audio_transcription.delta':
-          if (typeof event.delta === 'string') {
+          if (
+            typeof event.delta === 'string' &&
+            (!noiseGuardRef.current || (!isAudioPlayingRef.current && activeResponseIdRef.current === null))
+          ) {
             setLiveUserTranscript((prev) => prev + event.delta);
           }
           break;
 
         case 'conversation.item.input_audio_transcription.failed':
+          clearTimer(transcriptionWaitTimerRef);
           speechStartedAtRef.current = 0;
           setLiveUserTranscript('');
-          if (!isToolRunningRef.current && !isAudioPlayingRef.current) {
+          if (
+            !isGatingRef.current &&
+            activeToolCountRef.current === 0 &&
+            !isAudioPlayingRef.current &&
+            activeResponseIdRef.current === null
+          ) {
             updateVoiceStatus('LISTENING', true);
           }
           break;
 
         case 'conversation.item.input_audio_transcription.completed': {
+          clearTimer(transcriptionWaitTimerRef);
           const itemId = event.item_id as string | undefined;
           const rawText = event.transcript || '';
           const durationMs = speechStartedAtRef.current ? Date.now() - speechStartedAtRef.current : 0;
@@ -325,10 +484,54 @@ export function useVoiceConcierge({
           setLiveUserTranscript('');
 
           if (itemId && seenUserItemIdsRef.current.has(itemId)) break;
-          if (!isValidSpokenTranscript(rawText, durationMs, turnModeRef.current)) {
+
+          const canBargeIn = turnModeRef.current === 'HANDS_FREE' && !noiseGuardRef.current;
+
+          // Under Noise Shield, drop stray/echo transcriptions while Marin is speaking or running tools
+          if (
+            !canBargeIn &&
+            (isAudioPlayingRef.current ||
+              activeResponseIdRef.current !== null ||
+              activeToolCountRef.current > 0 ||
+              voiceStatusRef.current === 'SPEAKING' ||
+              voiceStatusRef.current === 'TOOL_RUNNING')
+          ) {
+            break;
+          }
+
+          if (
+            !isValidSpokenTranscript(
+              rawText,
+              durationMs,
+              turnModeRef.current,
+              lastAssistantSpeechRef.current
+            )
+          ) {
+            if (!isGatingRef.current && voiceStatusRef.current === 'THINKING') {
+              updateVoiceStatus('LISTENING', true);
+            }
             break;
           }
           if (itemId) seenUserItemIdsRef.current.add(itemId);
+
+          // If a valid barge-in transcript finished while Marin's previous response was still winding down, cancel it now
+          if (
+            canBargeIn &&
+            (isAudioPlayingRef.current ||
+              activeResponseIdRef.current !== null ||
+              voiceStatusRef.current === 'SPEAKING')
+          ) {
+            clearTimer(audioStartGraceTimerRef);
+            clearTimer(speakingWatchdogTimerRef);
+            if (activeResponseIdRef.current !== null) {
+              sendDataEvent({ type: 'response.cancel' });
+            }
+            sendDataEvent({ type: 'output_audio_buffer.clear' });
+            isAudioPlayingRef.current = false;
+            responseHadAudioRef.current = false;
+            activeResponseIdRef.current = null;
+            setLiveAssistantTranscript('');
+          }
 
           const text = rawText.trim();
           const historyForGate = recentTurnsRef.current.slice(-6);
@@ -339,11 +542,21 @@ export function useVoiceConcierge({
             sessionId: activeSessionId,
             role: 'user',
             content: text,
-            propertyId: activePropertyId,
+            propertyId: propertyIdRef.current,
           }).catch(() => {});
 
-          // Enforce code-level domain guardrail before triggering Realtime response.create
+          // If a tool call is currently mid-flight, let it finish submitting function_call_output first;
+          // OpenAI will respond to both the tool output and this new user utterance in the post-tool response.
+          if (activeToolCountRef.current > 0) {
+            needsResponseAfterToolsRef.current = true;
+            break;
+          }
+
+          // Lock into THINKING (muting mic under Noise Shield) while domain guardrail checks the turn
           const myGateSeq = ++gateSeqRef.current;
+          isGatingRef.current = true;
+          updateVoiceStatus('THINKING');
+
           let verdict: { allowed: boolean; route: string; refusalText?: string } = {
             allowed: true,
             route: 'PROPERTY_INQUIRY',
@@ -353,7 +566,8 @@ export function useVoiceConcierge({
             const gatePromise = KnowledgeApi.gateVoiceTurn({
               transcript: text,
               history: historyForGate,
-              propertyId: activePropertyId,
+              propertyId: propertyIdRef.current,
+              propertyName: propertyNameRef.current,
               sessionId: activeSessionId,
             });
             const timeoutPromise = new Promise<{ allowed: boolean; route: string; refusalText?: string }>(
@@ -366,49 +580,99 @@ export function useVoiceConcierge({
             verdict = await Promise.race([gatePromise, timeoutPromise]);
           } catch {
             // Fall through to model system guardrail if gate call fails transiently
+          } finally {
+            if (myGateSeq === gateSeqRef.current) {
+              isGatingRef.current = false;
+            }
           }
 
-          if (myGateSeq !== gateSeqRef.current || dcRef.current?.readyState !== 'open') {
+          if (
+            myGateSeq !== gateSeqRef.current ||
+            dcRef.current?.readyState !== 'open' ||
+            activeResponseIdRef.current !== null ||
+            activeToolCountRef.current > 0
+          ) {
+            if (!isAudioPlayingRef.current && activeResponseIdRef.current === null && activeToolCountRef.current === 0) {
+              updateVoiceStatus('LISTENING', true);
+            }
             break;
           }
 
-          if (!verdict.allowed) {
-            const safeRefusal = (
-              verdict.refusalText ||
-              'I apologize, I am strictly your Hotel Marketplace Concierge and can only assist with hotels, property policies, and bookings.'
-            ).replace(/"/g, "'");
-            sendDataEvent({
-              type: 'response.create',
-              response: {
-                tool_choice: 'none',
-                instructions: `Speak ONLY this exact polite refusal sentence word-for-word and stop immediately: "${safeRefusal}"`,
-              },
-            });
-          } else {
-            sendDataEvent({ type: 'response.create' });
+          // Clear server input buffer right before requesting model speech so no residual noise leaks in
+          if (turnModeRef.current === 'HANDS_FREE' && noiseGuardRef.current) {
+            sendDataEvent({ type: 'input_audio_buffer.clear' });
+          }
+
+          const sent = !verdict.allowed
+            ? sendDataEvent({
+                type: 'response.create',
+                response: {
+                  tool_choice: 'none',
+                  instructions: `Speak ONLY this exact polite refusal sentence word-for-word and stop immediately: "${(
+                    verdict.refusalText ||
+                    'I apologize, I am strictly your Hotel Marketplace Concierge and can only assist with hotels, property policies, and bookings.'
+                  ).replace(/"/g, "'")}"`,
+                },
+              })
+            : sendDataEvent({ type: 'response.create' });
+
+          if (!sent) {
+            updateVoiceStatus('LISTENING', true);
           }
           break;
         }
 
         case 'response.created':
+          clearTimer(transcriptionWaitTimerRef);
+          clearTimer(audioStartGraceTimerRef);
+          clearTimer(speakingWatchdogTimerRef);
           activeResponseIdRef.current = event.response?.id || 'active';
+          responseHadAudioRef.current = false;
           assistantTranscriptRef.current = '';
           activeTranscriptChannelRef.current = null;
           setLiveAssistantTranscript('');
           setVoiceError(null);
+          if (activeToolCountRef.current === 0) {
+            updateVoiceStatus('THINKING');
+          }
+          break;
+
+        case 'response.output_item.added':
+          if (event.item?.type === 'function_call' && event.item?.call_id) {
+            pendingToolCallIdsRef.current.add(event.item.call_id);
+          }
           break;
 
         case 'output_audio_buffer.started':
+          clearTimer(audioStartGraceTimerRef);
+          clearTimer(speakingWatchdogTimerRef);
           isAudioPlayingRef.current = true;
+          responseHadAudioRef.current = true;
           updateVoiceStatus('SPEAKING');
           break;
 
         case 'output_audio_buffer.stopped':
         case 'output_audio_buffer.cleared':
+          clearTimer(audioStartGraceTimerRef);
+          clearTimer(speakingWatchdogTimerRef);
           isAudioPlayingRef.current = false;
-          if (!isToolRunningRef.current && !activeResponseIdRef.current) {
+          lastAssistantSpeechRef.current = {
+            ...lastAssistantSpeechRef.current,
+            endedAt: Date.now(),
+          };
+          if (
+            activeToolCountRef.current === 0 &&
+            pendingToolCallIdsRef.current.size === 0 &&
+            activeResponseIdRef.current === null &&
+            !isGatingRef.current &&
+            speechStartedAtRef.current === 0
+          ) {
             updateVoiceStatus('LISTENING', true);
           }
+          break;
+
+        case 'response.output_audio.delta':
+          responseHadAudioRef.current = true;
           break;
 
         case 'response.output_audio_transcript.delta':
@@ -422,8 +686,9 @@ export function useVoiceConcierge({
             break;
           }
           activeTranscriptChannelRef.current = channel;
+          responseHadAudioRef.current = true;
           if (typeof event.delta === 'string') {
-            if (!isToolRunningRef.current) {
+            if (activeToolCountRef.current === 0) {
               updateVoiceStatus('SPEAKING');
             }
             assistantTranscriptRef.current += event.delta;
@@ -446,7 +711,7 @@ export function useVoiceConcierge({
           const dedupKey = event.item_id || event.response_id || activeResponseIdRef.current || undefined;
           assistantTranscriptRef.current = '';
           setLiveAssistantTranscript('');
-          commitAssistantTurn(finalText, dedupKey, activeSessionId, activePropertyId);
+          commitAssistantTurn(finalText, dedupKey, activeSessionId);
           break;
         }
 
@@ -467,12 +732,63 @@ export function useVoiceConcierge({
             const leftover = assistantTranscriptRef.current;
             assistantTranscriptRef.current = '';
             setLiveAssistantTranscript('');
-            commitAssistantTurn(leftover, dedupKey, activeSessionId, activePropertyId);
+            commitAssistantTurn(leftover, dedupKey, activeSessionId);
           } else {
             setLiveAssistantTranscript('');
           }
 
-          if (!isToolRunningRef.current && !isAudioPlayingRef.current) {
+          // If all parallel tools already finished before response.done, trigger follow-up now
+          if (needsResponseAfterToolsRef.current) {
+            maybeDispatchPostToolResponse();
+            break;
+          }
+
+          if (activeToolCountRef.current > 0 || pendingToolCallIdsRef.current.size > 0) {
+            break;
+          }
+
+          if (isAudioPlayingRef.current) {
+            // Safety watchdog so mic cannot stay permanently muted if output_audio_buffer.stopped is lost
+            clearTimer(speakingWatchdogTimerRef);
+            speakingWatchdogTimerRef.current = window.setTimeout(() => {
+              speakingWatchdogTimerRef.current = null;
+              if (
+                isAudioPlayingRef.current &&
+                activeResponseIdRef.current === null &&
+                activeToolCountRef.current === 0
+              ) {
+                isAudioPlayingRef.current = false;
+                updateVoiceStatus('LISTENING', true);
+              }
+            }, SPEAKING_WATCHDOG_MS);
+            break;
+          }
+
+          // If the user is actively speaking a barge-in interruption, keep LISTENING untouched
+          if (speechStartedAtRef.current > 0) {
+            break;
+          }
+
+          // If this response produced audio but output_audio_buffer.started hasn't arrived yet,
+          // wait briefly before reopening the mic so we don't capture the start of Marin's voice.
+          if (responseHadAudioRef.current && respStatus !== 'cancelled' && respStatus !== 'failed') {
+            clearTimer(audioStartGraceTimerRef);
+            audioStartGraceTimerRef.current = window.setTimeout(() => {
+              audioStartGraceTimerRef.current = null;
+              if (
+                !isAudioPlayingRef.current &&
+                activeResponseIdRef.current === null &&
+                activeToolCountRef.current === 0 &&
+                !isGatingRef.current &&
+                speechStartedAtRef.current === 0
+              ) {
+                updateVoiceStatus('LISTENING', true);
+              }
+            }, AUDIO_START_GRACE_MS);
+            break;
+          }
+
+          if (!isGatingRef.current) {
             updateVoiceStatus('LISTENING', true);
           }
           break;
@@ -484,8 +800,10 @@ export function useVoiceConcierge({
           const argsStr = event.arguments || '{}';
           if (!callId || !toolName || handledCallIdsRef.current.has(callId)) return;
           handledCallIdsRef.current.add(callId);
+          pendingToolCallIdsRef.current.add(callId);
 
-          isToolRunningRef.current = true;
+          activeToolCountRef.current += 1;
+          needsResponseAfterToolsRef.current = true;
           activeToolNameRef.current = toolName;
           setActiveToolName(toolName);
           pendingToolsRef.current.push(toolName);
@@ -512,12 +830,15 @@ export function useVoiceConcierge({
               error: toolErr?.message || 'Tool execution failed',
             });
           } finally {
-            isToolRunningRef.current = false;
-            activeToolNameRef.current = null;
-            setActiveToolName(null);
+            activeToolCountRef.current = Math.max(0, activeToolCountRef.current - 1);
+            pendingToolCallIdsRef.current.delete(callId);
+            if (activeToolCountRef.current === 0) {
+              activeToolNameRef.current = null;
+              setActiveToolName(null);
+            }
           }
 
-          const sentOutput = sendDataEvent({
+          sendDataEvent({
             type: 'conversation.item.create',
             item: {
               type: 'function_call_output',
@@ -525,20 +846,30 @@ export function useVoiceConcierge({
               output: toolOutput,
             },
           });
-          const sentCreate = sentOutput && sendDataEvent({ type: 'response.create' });
 
-          if (!sentCreate) {
-            updateVoiceStatus('LISTENING', true);
-          }
+          // Only dispatch response.create once ALL parallel tool calls & the parent response have completed
+          maybeDispatchPostToolResponse();
           break;
         }
 
         case 'error': {
+          const code = event.error?.code || '';
           const msg = event.error?.message || 'Voice session error occurred';
+
+          // Benign race when both OpenAI server barge-in and client response.cancel fire simultaneously
+          if (code === 'response_cancel_not_active' || /no active response/i.test(msg)) {
+            break;
+          }
+
           console.error('[VoiceConcierge] Server error:', event);
           setVoiceError(msg);
-          isToolRunningRef.current = false;
+          clearTimer(audioStartGraceTimerRef);
+          clearTimer(speakingWatchdogTimerRef);
+          activeToolCountRef.current = 0;
+          pendingToolCallIdsRef.current.clear();
+          needsResponseAfterToolsRef.current = false;
           isAudioPlayingRef.current = false;
+          isGatingRef.current = false;
           activeResponseIdRef.current = null;
           activeToolNameRef.current = null;
           setActiveToolName(null);
@@ -551,49 +882,88 @@ export function useVoiceConcierge({
         }
       }
     },
-    [commitAssistantTurn, sendDataEvent, updateVoiceStatus]
+    [commitAssistantTurn, maybeDispatchPostToolResponse, sendDataEvent, updateVoiceStatus]
   );
 
   const startVoiceCall = useCallback(
     async (recentHistory?: Array<{ role: 'user' | 'assistant'; content: string }>) => {
       if (voiceStatusRef.current !== 'IDLE' && voiceStatusRef.current !== 'ERROR') return;
+      isClosingIntentionallyRef.current = false;
       setVoiceError(null);
       updateVoiceStatus('CONNECTING');
+
+      // Create audio playback element synchronously inside user click gesture for Safari/iOS compatibility
+      const audioEl = document.createElement('audio');
+      audioEl.autoplay = true;
+      audioEl.setAttribute('playsinline', 'true');
+      audioElRef.current = audioEl;
+      document.body.appendChild(audioEl);
 
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error('Microphone access requires a secure HTTPS connection and modern browser.');
         }
 
-        const micStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-            channelCount: 1,
-          },
+        // Acquire microphone and mint OpenAI Realtime ephemeral secret in parallel to cut startup latency
+        const [micStream, sessionData] = await Promise.all([
+          navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1,
+            },
+          }),
+          KnowledgeApi.createVoiceSession(propertyIdRef.current, sessionId, {
+            turnMode: turnModeRef.current,
+            noiseReduction: 'near_field',
+            interruptResponse: !noiseGuardRef.current,
+          }),
+        ]);
+
+        // Keep mic strictly muted during WebRTC handshake so zero ambient sound leaks into OpenAI's buffer
+        micStream.getAudioTracks().forEach((track) => {
+          track.enabled = false;
         });
         micStreamRef.current = micStream;
-
-        const sessionData = await KnowledgeApi.createVoiceSession(propertyId, sessionId);
+        activeSessionIdRef.current = sessionData.sessionId;
+        propertyNameRef.current = sessionData.propertyName;
+        lastSyncedPropertyIdRef.current = propertyIdRef.current;
 
         const pc = new RTCPeerConnection();
         pcRef.current = pc;
 
-        const audioEl = document.createElement('audio');
-        audioEl.autoplay = true;
-        audioEl.setAttribute('playsinline', 'true');
-        audioElRef.current = audioEl;
-        document.body.appendChild(audioEl);
-
         pc.ontrack = (e) => {
-          audioEl.srcObject = e.streams[0];
+          if (audioElRef.current) {
+            audioElRef.current.srcObject = e.streams[0];
+            audioElRef.current.play().catch(() => {
+              // Autoplay unlock fallback
+            });
+          }
         };
 
         pc.onconnectionstatechange = () => {
-          if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          if (pc.connectionState === 'connected') {
+            clearTimer(disconnectGraceTimerRef);
+          } else if (pc.connectionState === 'disconnected') {
+            clearTimer(disconnectGraceTimerRef);
+            disconnectGraceTimerRef.current = window.setTimeout(() => {
+              disconnectGraceTimerRef.current = null;
+              if (pcRef.current?.connectionState === 'disconnected') {
+                cleanupConnection();
+                setVoiceError('Voice connection dropped. Click the mic to reconnect.');
+                updateVoiceStatus('ERROR');
+              }
+            }, DISCONNECT_GRACE_MS);
+          } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+            const intentional = isClosingIntentionallyRef.current;
             cleanupConnection();
-            updateVoiceStatus('IDLE');
+            if (!intentional) {
+              setVoiceError('Voice call disconnected unexpectedly.');
+              updateVoiceStatus('ERROR');
+            } else {
+              updateVoiceStatus('IDLE');
+            }
           }
         };
 
@@ -606,24 +976,7 @@ export function useVoiceConcierge({
         dcRef.current = dc;
 
         dc.onopen = () => {
-          updateVoiceStatus('LISTENING');
-
-          // Apply current turn mode if guest switched to Push-to-Talk before or during connect
-          if (turnModeRef.current === 'PUSH_TO_TALK') {
-            sendDataEvent({
-              type: 'session.update',
-              session: {
-                type: 'realtime',
-                audio: {
-                  input: {
-                    turn_detection: null,
-                  },
-                },
-              },
-            });
-          }
-
-          // Seed brief recent text context using valid Realtime content types
+          // Seed brief recent text context without forcing Marin to speak first
           recentTurnsRef.current = (recentHistory || [])
             .filter((t) => (t.content || '').trim().length > 0)
             .slice(-6);
@@ -647,20 +1000,15 @@ export function useVoiceConcierge({
             }
           }
 
-          // Greet the guest briefly when voice mode connects
-          sendDataEvent({
-            type: 'response.create',
-            response: {
-              instructions:
-                'Briefly welcome the guest by voice as Marin, the luxury Hotel AI concierge, and ask how you can help them explore stays or make a reservation today.',
-            },
-          });
+          // Start cleanly in LISTENING mode — Marin waits for the guest to speak first
+          sendDataEvent({ type: 'input_audio_buffer.clear' });
+          updateVoiceStatus('LISTENING');
         };
 
         dc.onmessage = (e) => {
           try {
             const parsed = JSON.parse(e.data);
-            handleServerEvent(parsed, sessionData.sessionId, propertyId);
+            handleServerEvent(parsed, sessionData.sessionId);
           } catch {
             // ignore non-JSON frames
           }
@@ -668,6 +1016,14 @@ export function useVoiceConcierge({
 
         dc.onerror = () => {
           setVoiceError('Voice data channel disconnected.');
+        };
+
+        dc.onclose = () => {
+          if (!isClosingIntentionallyRef.current && voiceStatusRef.current !== 'IDLE') {
+            cleanupConnection();
+            setVoiceError('Voice session ended. Tap the mic to start a new call.');
+            updateVoiceStatus('ERROR');
+          }
         };
 
         const offer = await pc.createOffer();
@@ -702,33 +1058,86 @@ export function useVoiceConcierge({
         updateVoiceStatus('ERROR');
       }
     },
-    [cleanupConnection, handleServerEvent, propertyId, sendDataEvent, sessionId, updateVoiceStatus]
+    [cleanupConnection, handleServerEvent, sendDataEvent, sessionId, updateVoiceStatus]
+  );
+
+  /**
+   * Synchronizes typed text chat turns into the active WebRTC voice session
+   * so Marin & the voice domain gate stay aware of typed messages mid-call.
+   */
+  const syncExternalTurn = useCallback(
+    (role: 'user' | 'assistant', content: string) => {
+      const trimmed = content.trim();
+      if (!trimmed) return;
+      recentTurnsRef.current = [...recentTurnsRef.current.slice(-5), { role, content: trimmed }];
+      if (dcRef.current?.readyState === 'open') {
+        sendDataEvent({
+          type: 'conversation.item.create',
+          item: {
+            type: 'message',
+            role,
+            content: [
+              {
+                type: role === 'user' ? 'input_text' : 'output_text',
+                text: trimmed,
+              },
+            ],
+          },
+        });
+      }
+    },
+    [sendDataEvent]
   );
 
   const toggleMute = useCallback(() => {
     const nextMuted = !isMutedRef.current;
     isMutedRef.current = nextMuted;
     setIsMuted(nextMuted);
+    if (nextMuted) {
+      sendDataEvent({ type: 'input_audio_buffer.clear' });
+    }
     syncMicTrackEnabled();
-  }, [syncMicTrackEnabled]);
+  }, [sendDataEvent, syncMicTrackEnabled]);
 
   const setNoiseGuard = useCallback(
     (enabled: boolean) => {
       noiseGuardRef.current = enabled;
       setNoiseGuardState(enabled);
+
+      if (dcRef.current?.readyState === 'open' && turnModeRef.current === 'HANDS_FREE') {
+        sendDataEvent({
+          type: 'session.update',
+          session: {
+            type: 'realtime',
+            audio: {
+              input: {
+                turn_detection: {
+                  type: 'semantic_vad',
+                  eagerness: 'medium',
+                  create_response: false,
+                  interrupt_response: !enabled,
+                },
+              },
+            },
+          },
+        });
+      }
+
       syncMicTrackEnabled();
     },
-    [syncMicTrackEnabled]
+    [sendDataEvent, syncMicTrackEnabled]
   );
 
   const setTurnMode = useCallback(
     (nextMode: VoiceTurnMode) => {
+      clearTimer(pttTailTimerRef);
       turnModeRef.current = nextMode;
       setTurnModeState(nextMode);
       isPushToTalkActiveRef.current = false;
       setIsPushToTalkActive(false);
 
       if (dcRef.current?.readyState === 'open') {
+        sendDataEvent({ type: 'input_audio_buffer.clear' });
         sendDataEvent({
           type: 'session.update',
           session: {
@@ -740,9 +1149,9 @@ export function useVoiceConcierge({
                     ? null
                     : {
                         type: 'semantic_vad',
-                        eagerness: 'low',
+                        eagerness: 'medium',
                         create_response: false,
-                        interrupt_response: false,
+                        interrupt_response: !noiseGuardRef.current,
                       },
               },
             },
@@ -755,20 +1164,37 @@ export function useVoiceConcierge({
   );
 
   const interruptAssistant = useCallback(() => {
+    gateSeqRef.current += 1;
+    isGatingRef.current = false;
+    clearTimer(audioStartGraceTimerRef);
+    clearTimer(speakingWatchdogTimerRef);
     sendDataEvent({ type: 'response.cancel' });
     sendDataEvent({ type: 'output_audio_buffer.clear' });
+    sendDataEvent({ type: 'input_audio_buffer.clear' });
     isAudioPlayingRef.current = false;
+    responseHadAudioRef.current = false;
     activeResponseIdRef.current = null;
-    updateVoiceStatus('LISTENING');
+    assistantTranscriptRef.current = '';
+    setLiveAssistantTranscript('');
+    updateVoiceStatus('LISTENING', true);
   }, [sendDataEvent, updateVoiceStatus]);
 
   const startPushToTalk = useCallback(() => {
     if (turnModeRef.current !== 'PUSH_TO_TALK' || !micStreamRef.current) return;
-    if (isAudioPlayingRef.current || voiceStatusRef.current === 'SPEAKING') {
+    clearTimer(pttTailTimerRef);
+    clearTimer(audioStartGraceTimerRef);
+    clearTimer(speakingWatchdogTimerRef);
+    gateSeqRef.current += 1;
+    isGatingRef.current = false;
+
+    if (isAudioPlayingRef.current || activeResponseIdRef.current !== null || voiceStatusRef.current === 'SPEAKING') {
       sendDataEvent({ type: 'response.cancel' });
       sendDataEvent({ type: 'output_audio_buffer.clear' });
       isAudioPlayingRef.current = false;
+      responseHadAudioRef.current = false;
+      activeResponseIdRef.current = null;
     }
+
     sendDataEvent({ type: 'input_audio_buffer.clear' });
     isPushToTalkActiveRef.current = true;
     setIsPushToTalkActive(true);
@@ -780,20 +1206,44 @@ export function useVoiceConcierge({
     if (!isPushToTalkActiveRef.current) return;
     isPushToTalkActiveRef.current = false;
     setIsPushToTalkActive(false);
-    syncMicTrackEnabled();
 
     const heldMs = speechStartedAtRef.current ? Date.now() - speechStartedAtRef.current : 0;
     if (heldMs < 150) {
       speechStartedAtRef.current = 0;
+      syncMicTrackEnabled();
       sendDataEvent({ type: 'input_audio_buffer.clear' });
       return;
     }
 
-    // Commit buffer; conversation.item.input_audio_transcription.completed will gate & trigger response.create
-    sendDataEvent({ type: 'input_audio_buffer.commit' });
-  }, [sendDataEvent, syncMicTrackEnabled]);
+    // Keep mic open for a brief 260ms tail so WebRTC finishes transmitting the final syllable before commit
+    clearTimer(pttTailTimerRef);
+    voiceStatusRef.current = 'THINKING';
+    setVoiceStatus('THINKING');
+
+    pttTailTimerRef.current = window.setTimeout(() => {
+      pttTailTimerRef.current = null;
+      setMicTracksEnabled(false);
+      // Commit buffer; conversation.item.input_audio_transcription.completed will gate & trigger response.create
+      sendDataEvent({ type: 'input_audio_buffer.commit' });
+      // Recover cleanly to LISTENING if PTT clip was silent/empty and server emits no completion event
+      clearTimer(transcriptionWaitTimerRef);
+      transcriptionWaitTimerRef.current = window.setTimeout(() => {
+        transcriptionWaitTimerRef.current = null;
+        if (
+          voiceStatusRef.current === 'THINKING' &&
+          !isGatingRef.current &&
+          !isAudioPlayingRef.current &&
+          activeResponseIdRef.current === null &&
+          activeToolCountRef.current === 0
+        ) {
+          updateVoiceStatus('LISTENING');
+        }
+      }, TRANSCRIPTION_WAIT_TIMEOUT_MS);
+    }, PTT_TAIL_DELAY_MS);
+  }, [sendDataEvent, setMicTracksEnabled, syncMicTrackEnabled, updateVoiceStatus]);
 
   const endVoiceCall = useCallback(() => {
+    isClosingIntentionallyRef.current = true;
     cleanupConnection();
     setVoiceError(null);
     updateVoiceStatus('IDLE');
@@ -804,6 +1254,7 @@ export function useVoiceConcierge({
     isVoiceActive:
       voiceStatus === 'CONNECTING' ||
       voiceStatus === 'LISTENING' ||
+      voiceStatus === 'THINKING' ||
       voiceStatus === 'SPEAKING' ||
       voiceStatus === 'TOOL_RUNNING',
     isMuted,
@@ -815,6 +1266,7 @@ export function useVoiceConcierge({
     liveAssistantTranscript,
     voiceError,
     startVoiceCall,
+    syncExternalTurn,
     toggleMute,
     setTurnMode,
     setNoiseGuard,
