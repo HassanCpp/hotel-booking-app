@@ -323,7 +323,13 @@ export const KnowledgeApi = {
     answer: string;
     sessionId: string;
     bookingAction?: {
-      type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+      type:
+        | 'ROOMS_AVAILABLE'
+        | 'QUOTE_GENERATED'
+        | 'BOOKING_DETAILS_REQUIRED'
+        | 'BOOKING_CONFIRMED'
+        | 'BOOKING_CANCELLED'
+        | 'GENERAL';
       data?: any;
     };
     toolCallsMade: string[];
@@ -348,7 +354,13 @@ export const KnowledgeApi = {
     answer: string;
     sessionId: string;
     bookingAction?: {
-      type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+      type:
+        | 'ROOMS_AVAILABLE'
+        | 'QUOTE_GENERATED'
+        | 'BOOKING_DETAILS_REQUIRED'
+        | 'BOOKING_CONFIRMED'
+        | 'BOOKING_CANCELLED'
+        | 'GENERAL';
       data?: any;
     };
     toolCallsMade: string[];
@@ -407,7 +419,13 @@ export const KnowledgeApi = {
     toolName: string;
     output: string;
     bookingAction?: {
-      type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+      type:
+        | 'ROOMS_AVAILABLE'
+        | 'QUOTE_GENERATED'
+        | 'BOOKING_DETAILS_REQUIRED'
+        | 'BOOKING_CONFIRMED'
+        | 'BOOKING_CANCELLED'
+        | 'GENERAL';
       data?: any;
     };
     latencyMs: number;

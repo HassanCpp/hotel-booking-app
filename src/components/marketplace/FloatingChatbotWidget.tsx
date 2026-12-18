@@ -13,14 +13,8 @@ import {
   Clock,
   ArrowUpRight,
   Mic,
-  MicOff,
-  PhoneOff,
-  Volume2,
   Lock,
   UserCheck,
-  ShieldCheck,
-  Square,
-  Hand,
   History,
   Plus,
   Trash2,
@@ -31,7 +25,13 @@ import { KnowledgeApi, type RagCitation, type GuestChatSummary } from '../../api
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AuthModal } from './AuthModal';
-import { useVoiceConcierge, type VoiceBookingAction } from '../../hooks/useVoiceConcierge';
+import { VoiceCallOverlay, BookingPopups } from './VoiceCallOverlay';
+import {
+  useVoiceConcierge,
+  type VoiceBookingAction,
+  type BookingDetailsDraft,
+  type BookingConfirmationData,
+} from '../../hooks/useVoiceConcierge';
 
 interface Message {
   id: string;
@@ -41,7 +41,13 @@ interface Message {
   confidence?: 'HIGH' | 'MEDIUM' | 'FALLBACK';
   toolCallsMade?: string[];
   bookingAction?: {
-    type: 'ROOMS_AVAILABLE' | 'QUOTE_GENERATED' | 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'GENERAL';
+    type:
+      | 'ROOMS_AVAILABLE'
+      | 'QUOTE_GENERATED'
+      | 'BOOKING_DETAILS_REQUIRED'
+      | 'BOOKING_CONFIRMED'
+      | 'BOOKING_CANCELLED'
+      | 'GENERAL';
     data?: any;
   };
   timestamp: Date;
@@ -84,6 +90,12 @@ export const FloatingChatbotWidget: React.FC = () => {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [hydratingSession, setHydratingSession] = useState(false);
   const hydratedSessionRef = useRef<string | null>(null);
+
+  // Interactive Voice/Chat Booking Popups (Popup 1: Editable Details, Popup 2: Confirmation)
+  const [bookingDraft, setBookingDraft] = useState<BookingDetailsDraft | null>(null);
+  const [submittingBooking, setSubmittingBooking] = useState(false);
+  const [bookingSubmitError, setBookingSubmitError] = useState<string | null>(null);
+  const [bookingConfirmation, setBookingConfirmation] = useState<BookingConfirmationData | null>(null);
 
   const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState('');
@@ -130,6 +142,18 @@ export const FloatingChatbotWidget: React.FC = () => {
     []
   );
 
+  const handleBookingDetailsRequest = useCallback((draft: BookingDetailsDraft) => {
+    setBookingSubmitError(null);
+    setBookingConfirmation(null);
+    setBookingDraft(draft);
+  }, []);
+
+  const handleBookingConfirmed = useCallback((confirmation: BookingConfirmationData) => {
+    setBookingDraft(null);
+    setBookingSubmitError(null);
+    setBookingConfirmation(confirmation);
+  }, []);
+
   const {
     voiceStatus,
     isVoiceActive,
@@ -138,9 +162,8 @@ export const FloatingChatbotWidget: React.FC = () => {
     noiseGuard,
     isPushToTalkActive,
     activeToolName,
-    liveUserTranscript,
-    liveAssistantTranscript,
     voiceError,
+    audioLevel,
     startVoiceCall,
     syncExternalTurn,
     toggleMute,
@@ -155,6 +178,8 @@ export const FloatingChatbotWidget: React.FC = () => {
     propertyId: currentProperty ? currentProperty.id : undefined,
     propertyName: currentProperty ? currentProperty.name : undefined,
     onTranscriptCommit: handleVoiceTranscriptCommit,
+    onBookingDetailsRequest: handleBookingDetailsRequest,
+    onBookingConfirmed: handleBookingConfirmed,
   });
 
   // Track property context if user navigates to a specific property page
@@ -192,10 +217,10 @@ export const FloatingChatbotWidget: React.FC = () => {
   };
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isVoiceActive) {
       scrollToBottom();
     }
-  }, [messages, loading, isOpen, liveUserTranscript, liveAssistantTranscript]);
+  }, [messages, loading, isOpen, isVoiceActive]);
 
   // Terminate live voice call if user logs out & reset hydrated state
   useEffect(() => {
@@ -361,6 +386,12 @@ export const FloatingChatbotWidget: React.FC = () => {
 
       setMessages((prev) => [...prev, botMsg]);
 
+      if (res.bookingAction?.type === 'BOOKING_DETAILS_REQUIRED' && res.bookingAction.data) {
+        setBookingDraft(res.bookingAction.data);
+      } else if (res.bookingAction?.type === 'BOOKING_CONFIRMED' && res.bookingAction.data) {
+        setBookingConfirmation(res.bookingAction.data);
+      }
+
       // Keep active WebRTC voice session and domain gate in sync with typed chat turns
       if (isVoiceActive) {
         syncExternalTurn('user', textToSend);
@@ -381,6 +412,132 @@ export const FloatingChatbotWidget: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmitBookingDetails = async (form: {
+    fullName: string;
+    email: string;
+    phone: string;
+    promoCode: string;
+    specialRequests: string;
+  }) => {
+    if (!bookingDraft || submittingBooking) return;
+    setSubmittingBooking(true);
+    setBookingSubmitError(null);
+
+    try {
+      const idempotencyKey = `popup-${sessionId}-${Date.now()}`;
+      const res = await KnowledgeApi.executeVoiceTool(
+        'execute_reservation',
+        {
+          propertyIdOrName: bookingDraft.propertyId,
+          roomTypeId: bookingDraft.roomTypeId,
+          checkIn: bookingDraft.checkIn,
+          checkOut: bookingDraft.checkOut,
+          adults: bookingDraft.adults,
+          children: bookingDraft.children,
+          rooms: bookingDraft.rooms,
+          promoCode: form.promoCode || undefined,
+          specialRequests: form.specialRequests || undefined,
+          idempotencyKey,
+          guest: {
+            fullName: form.fullName,
+            email: form.email,
+            phone: form.phone,
+          },
+        },
+        sessionId
+      );
+
+      const parsed = JSON.parse(res.output || '{}');
+      if (!parsed.success) {
+        setBookingSubmitError(parsed.error || 'Could not complete reservation. Please review your details.');
+        return;
+      }
+
+      const confirmation: BookingConfirmationData = {
+        bookingId: parsed.bookingId,
+        bookingReference: parsed.bookingReference,
+        status: parsed.status || 'PENDING',
+        propertyId: parsed.propertyId || bookingDraft.propertyId,
+        propertyName: parsed.propertyName || bookingDraft.propertyName,
+        roomTypeName: parsed.roomTypeName || bookingDraft.roomTypeName,
+        checkIn: parsed.checkIn || bookingDraft.checkIn,
+        checkOut: parsed.checkOut || bookingDraft.checkOut,
+        nights: parsed.nights || bookingDraft.nights,
+        rooms: parsed.rooms || bookingDraft.rooms,
+        adults: parsed.adults || bookingDraft.adults,
+        children: parsed.children ?? bookingDraft.children,
+        guestName: parsed.guestName || form.fullName,
+        guestEmail: parsed.guestEmail || form.email,
+        guestPhone: parsed.guestPhone || form.phone,
+        specialRequests: parsed.specialRequests || form.specialRequests,
+        totalAmount: parsed.totalAmount ?? bookingDraft.pricing.totalAmount,
+        currency: parsed.currency || bookingDraft.pricing.currency,
+        voucherUrl: parsed.voucherUrl,
+      };
+
+      setBookingDraft(null);
+      setBookingConfirmation(confirmation);
+
+      const summaryText = `Reservation submitted! Reference ${confirmation.bookingReference} for ${confirmation.roomTypeName} at ${confirmation.propertyName} (${confirmation.checkIn} to ${confirmation.checkOut}, total ${confirmation.currency} ${confirmation.totalAmount.toLocaleString()}). Status: PENDING hotel approval in My Reservations.`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `booking-confirm-${Date.now()}`,
+          role: 'assistant',
+          content: summaryText,
+          toolCallsMade: ['execute_reservation'],
+          bookingAction: { type: 'BOOKING_CONFIRMED', data: confirmation },
+          timestamp: new Date(),
+        },
+      ]);
+
+      KnowledgeApi.logVoiceTurn({
+        sessionId,
+        role: 'assistant',
+        content: summaryText,
+        propertyId: confirmation.propertyId,
+      }).catch(() => {});
+
+      if (isVoiceActive) {
+        syncExternalTurn(
+          'user',
+          `I just submitted the booking details popup and my reservation succeeded with reference ${confirmation.bookingReference} for ${confirmation.roomTypeName} at ${confirmation.propertyName} (${confirmation.checkIn} to ${confirmation.checkOut}, total ${confirmation.currency} ${confirmation.totalAmount.toLocaleString()}). Briefly congratulate me and confirm the exact booking reference aloud.`,
+          true
+        );
+      }
+    } catch (err: any) {
+      setBookingSubmitError(
+        err?.response?.data?.message || err?.message || 'Reservation request failed. Please try again.'
+      );
+    } finally {
+      setSubmittingBooking(false);
+    }
+  };
+
+  const handleCancelBookingDetails = () => {
+    setBookingDraft(null);
+    setBookingSubmitError(null);
+    if (isVoiceActive) {
+      syncExternalTurn(
+        'user',
+        'I closed the booking details popup for now because I want to review or change something before booking.',
+        true
+      );
+    }
+  };
+
+  const handleStartVoiceCall = () => {
+    setShowHistory(false);
+    const history = messages
+      .filter((m) => m.id !== 'welcome')
+      .slice(-4)
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+    startVoiceCall(history);
   };
 
   const handleOpenWidget = () => {
@@ -418,7 +575,7 @@ export const FloatingChatbotWidget: React.FC = () => {
       {/* Floating Chat Window */}
       {isOpen && (
         <div
-          className={`bg-white rounded-3xl border border-emerald-100 shadow-2xl overflow-hidden flex flex-col transition-all duration-300 ${
+          className={`relative bg-white rounded-3xl border border-emerald-100 shadow-2xl overflow-hidden flex flex-col transition-all duration-300 ${
             isExpanded
               ? 'w-[92vw] sm:w-[560px] h-[85vh] max-h-[750px]'
               : 'w-[90vw] sm:w-[400px] h-[560px]'
@@ -447,7 +604,7 @@ export const FloatingChatbotWidget: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1 text-slate-300">
-              {user && (
+              {user && !isVoiceActive && voiceStatus !== 'ERROR' && (
                 <>
                   <button
                     type="button"
@@ -488,8 +645,8 @@ export const FloatingChatbotWidget: React.FC = () => {
             </div>
           </div>
 
-          {/* Active Context Banner */}
-          {currentProperty && (
+          {/* Active Context Banner (hidden during immersive voice call canvas) */}
+          {currentProperty && !isVoiceActive && voiceStatus !== 'ERROR' && (
             <div className="bg-emerald-950/90 px-4 py-1.5 border-b border-emerald-800/40 flex items-center justify-between text-[10px] shrink-0">
               <div className="flex items-center gap-1.5 text-emerald-300/90">
                 <Building2 className="w-3 h-3 text-emerald-400" />
@@ -504,8 +661,8 @@ export const FloatingChatbotWidget: React.FC = () => {
             </div>
           )}
 
-          {/* Authenticated Guest Linking Pill */}
-          {user && (
+          {/* Authenticated Guest Linking Pill (hidden during immersive voice call canvas) */}
+          {user && !isVoiceActive && voiceStatus !== 'ERROR' && (
             <div className="bg-emerald-50/90 px-4 py-1.5 border-b border-emerald-100 flex items-center justify-between text-[10px] text-emerald-900 shrink-0">
               <div className="flex items-center gap-1.5 truncate">
                 <UserCheck className="w-3 h-3 text-emerald-700 shrink-0" />
@@ -657,6 +814,45 @@ export const FloatingChatbotWidget: React.FC = () => {
                 )}
               </div>
             </div>
+          ) : isVoiceActive || voiceStatus === 'ERROR' ? (
+            <VoiceCallOverlay
+              voiceStatus={voiceStatus}
+              isMuted={isMuted}
+              turnMode={turnMode}
+              noiseGuard={noiseGuard}
+              isPushToTalkActive={isPushToTalkActive}
+              activeToolName={activeToolName}
+              voiceError={voiceError}
+              audioLevel={audioLevel}
+              propertyName={currentProperty?.name}
+              onToggleMute={toggleMute}
+              onSetTurnMode={setTurnMode}
+              onSetNoiseGuard={setNoiseGuard}
+              onStartPushToTalk={startPushToTalk}
+              onStopPushToTalk={stopPushToTalk}
+              onInterrupt={interruptAssistant}
+              onEndCall={() => {
+                setBookingDraft(null);
+                setBookingConfirmation(null);
+                endVoiceCall();
+              }}
+              onRetryCall={() => {
+                endVoiceCall();
+                window.setTimeout(() => handleStartVoiceCall(), 150);
+              }}
+              bookingDraft={bookingDraft}
+              submittingBooking={submittingBooking}
+              bookingSubmitError={bookingSubmitError}
+              onSubmitBookingDetails={handleSubmitBookingDetails}
+              onCancelBookingDetails={handleCancelBookingDetails}
+              bookingConfirmation={bookingConfirmation}
+              onCloseConfirmation={() => setBookingConfirmation(null)}
+              onNavigateReservations={() => {
+                setBookingConfirmation(null);
+                endVoiceCall();
+                setIsOpen(false);
+              }}
+            />
           ) : (
             <>
           {hydratingSession && (
@@ -666,185 +862,7 @@ export const FloatingChatbotWidget: React.FC = () => {
             </div>
           )}
 
-          {/* Phase 10: Inline Live Voice Concierge Bar */}
-          {(isVoiceActive || voiceStatus === 'ERROR') && (
-            <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 text-white px-4 py-2.5 border-b border-emerald-700/50 shrink-0 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                      voiceStatus === 'SPEAKING'
-                        ? 'bg-emerald-500/25 text-emerald-300 ring-2 ring-emerald-400/50 animate-pulse'
-                        : voiceStatus === 'TOOL_RUNNING' || voiceStatus === 'THINKING'
-                        ? 'bg-amber-500/25 text-amber-300 animate-spin'
-                        : voiceStatus === 'ERROR'
-                        ? 'bg-rose-500/25 text-rose-300'
-                        : 'bg-emerald-700/60 text-emerald-200 animate-pulse'
-                    }`}
-                  >
-                    {voiceStatus === 'SPEAKING' ? (
-                      <Volume2 className="w-3.5 h-3.5" />
-                    ) : voiceStatus === 'TOOL_RUNNING' || voiceStatus === 'THINKING' ? (
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    ) : (
-                      <Mic className="w-3.5 h-3.5" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[11px] font-semibold block truncate">
-                      {voiceStatus === 'CONNECTING' && 'Connecting Voice Concierge (Marin)...'}
-                      {voiceStatus === 'LISTENING' &&
-                        (isMuted
-                          ? 'Mic Muted — Marin Paused'
-                          : turnMode === 'PUSH_TO_TALK'
-                          ? isPushToTalkActive
-                            ? 'Listening — Release when done'
-                            : 'Hold-to-Talk Ready (Noise Blocked)'
-                          : 'Listening — Go ahead and speak')}
-                      {voiceStatus === 'THINKING' && 'Marin is thinking...'}
-                      {voiceStatus === 'SPEAKING' &&
-                        (turnMode === 'HANDS_FREE' && !noiseGuard
-                          ? 'Marin is speaking — speak anytime to interrupt'
-                          : 'Marin is speaking...')}
-                      {voiceStatus === 'TOOL_RUNNING' && `Checking ${activeToolName || 'live hotel system'}...`}
-                      {voiceStatus === 'ERROR' && 'Voice Connection Issue'}
-                    </span>
-                    <span className="text-[9.5px] font-mono text-emerald-300/80 block truncate">
-                      {turnMode === 'PUSH_TO_TALK'
-                        ? 'Hold-to-Talk · Marin · Zero Noise Trigger'
-                        : noiseGuard
-                        ? 'Smart VAD + Noise Shield · Marin'
-                        : 'Smart VAD · Barge-In Active · Marin'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {(voiceStatus === 'SPEAKING' || voiceStatus === 'THINKING') && (
-                    <button
-                      type="button"
-                      onClick={interruptAssistant}
-                      className="px-2 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Stop Marin so you can speak"
-                    >
-                      <Square className="w-2.5 h-2.5 fill-current" />
-                      <span>Stop</span>
-                    </button>
-                  )}
-                  {isVoiceActive && turnMode === 'HANDS_FREE' && (
-                    <button
-                      type="button"
-                      onClick={toggleMute}
-                      className={`p-1.5 rounded-lg border text-[10px] transition-colors cursor-pointer ${
-                        isMuted
-                          ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 hover:bg-amber-500/30'
-                          : 'bg-white/10 border-white/15 text-slate-200 hover:bg-white/20'
-                      }`}
-                      title={isMuted ? 'Unmute Microphone' : 'Mute Microphone'}
-                    >
-                      {isMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={endVoiceCall}
-                    className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                    title="End Voice Call"
-                  >
-                    <PhoneOff className="w-3 h-3" />
-                    <span>{voiceStatus === 'ERROR' ? 'Dismiss' : 'End'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Voice Controls Row: Turn Mode + Noise Shield / Hold-to-Talk */}
-              {isVoiceActive && (
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
-                  <div className="flex items-center gap-1 bg-black/25 p-0.5 rounded-lg border border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setTurnMode('HANDS_FREE')}
-                      className={`px-2 py-0.5 rounded-md text-[9.5px] font-medium transition-colors cursor-pointer ${
-                        turnMode === 'HANDS_FREE'
-                          ? 'bg-emerald-600 text-white'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      Smart VAD
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTurnMode('PUSH_TO_TALK')}
-                      className={`px-2 py-0.5 rounded-md text-[9.5px] font-medium transition-colors cursor-pointer ${
-                        turnMode === 'PUSH_TO_TALK'
-                          ? 'bg-emerald-600 text-white'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      Hold to Talk
-                    </button>
-                  </div>
-
-                  {turnMode === 'HANDS_FREE' ? (
-                    <button
-                      type="button"
-                      onClick={() => setNoiseGuard(!noiseGuard)}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[9.5px] transition-colors cursor-pointer ${
-                        noiseGuard
-                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
-                          : 'bg-white/5 border-white/15 text-slate-300'
-                      }`}
-                      title="Noise Shield: OFF lets you interrupt Marin anytime by speaking; ON mutes the mic while Marin speaks for loud speakers or noisy rooms"
-                    >
-                      <ShieldCheck className="w-3 h-3" />
-                      <span>Noise Shield: {noiseGuard ? 'ON' : 'OFF'}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => {
-                        try {
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                        } catch {
-                          // fallback if pointer capture unsupported
-                        }
-                        startPushToTalk();
-                      }}
-                      onPointerUp={(e) => {
-                        try {
-                          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                            e.currentTarget.releasePointerCapture(e.pointerId);
-                          }
-                        } catch {
-                          // ignore
-                        }
-                        stopPushToTalk();
-                      }}
-                      onPointerCancel={stopPushToTalk}
-                      onLostPointerCapture={stopPushToTalk}
-                      disabled={voiceStatus === 'TOOL_RUNNING' || voiceStatus === 'CONNECTING'}
-                      className={`flex-1 max-w-[180px] inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg text-[10px] font-semibold select-none touch-none transition-all cursor-pointer disabled:opacity-50 ${
-                        isPushToTalkActive
-                          ? 'bg-emerald-500 text-emerald-950 ring-2 ring-emerald-300'
-                          : 'bg-white/15 hover:bg-white/25 text-white border border-white/20'
-                      }`}
-                    >
-                      <Hand className="w-3 h-3" />
-                      <span>{isPushToTalkActive ? 'Speaking... Release to Send' : 'Hold to Speak'}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {voiceError && (
-                <p className="text-[10px] text-rose-300 bg-rose-950/60 border border-rose-500/30 rounded-lg px-2.5 py-1">
-                  {voiceError}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Messages Stream */}
+          {/* Messages Stream (Saved Text & Voice Session History) */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#FAFBF9]">
             {messages.map((m) => (
               <div
@@ -910,13 +928,14 @@ export const FloatingChatbotWidget: React.FC = () => {
                       <p className="text-[10px] text-slate-600 leading-normal">
                         Your reservation is registered as <strong>PENDING</strong> and has been submitted to the front desk.
                       </p>
-                      <a
-                        href="/guest/bookings"
+                      <Link
+                        to="/guest/bookings"
+                        onClick={() => setIsOpen(false)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-[10px] font-semibold transition-colors"
                       >
                         <span>View in My Reservations</span>
                         <ArrowUpRight className="w-3 h-3" />
-                      </a>
+                      </Link>
                     </div>
                   )}
                 </div>
@@ -931,26 +950,6 @@ export const FloatingChatbotWidget: React.FC = () => {
               <div className="flex items-center gap-2 text-xs text-slate-500 bg-white border border-slate-200/80 p-2.5 rounded-2xl max-w-[80%]">
                 <RefreshCw className="w-3.5 h-3.5 text-emerald-700 animate-spin" />
                 <span>Consulting marketplace hotel intelligence & booking tools...</span>
-              </div>
-            )}
-
-            {/* Streaming Live Voice Captions */}
-            {liveUserTranscript && (
-              <div className="flex flex-col items-end">
-                <div className="max-w-[85%] rounded-2xl px-3.5 py-2 text-xs bg-emerald-700/80 text-white/95 rounded-br-xs italic">
-                  {liveUserTranscript}...
-                </div>
-              </div>
-            )}
-
-            {liveAssistantTranscript && (
-              <div className="flex flex-col items-start">
-                <div className="max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs bg-white text-slate-800 border border-emerald-200 rounded-bl-xs shadow-xs">
-                  <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-700 font-semibold block mb-0.5">
-                    Marin (Voice)
-                  </span>
-                  <div className="whitespace-pre-wrap">{liveAssistantTranscript}</div>
-                </div>
               </div>
             )}
 
@@ -987,9 +986,7 @@ export const FloatingChatbotWidget: React.FC = () => {
               <input
                 type="text"
                 placeholder={
-                  isVoiceActive
-                    ? 'Voice call active — speak or type anytime...'
-                    : currentProperty
+                  currentProperty
                     ? `Ask about ${currentProperty.name} or any stay...`
                     : 'Discover stays, ask policies, check dates, or book...'
                 }
@@ -1000,29 +997,12 @@ export const FloatingChatbotWidget: React.FC = () => {
               />
               <button
                 type="button"
-                onClick={() => {
-                  if (isVoiceActive) {
-                    endVoiceCall();
-                  } else {
-                    const history = messages
-                      .filter((m) => m.id !== 'welcome')
-                      .slice(-4)
-                      .map((m) => ({
-                        role: m.role,
-                        content: m.content,
-                      }));
-                    startVoiceCall(history);
-                  }
-                }}
+                onClick={handleStartVoiceCall}
                 disabled={voiceStatus === 'CONNECTING'}
-                title={isVoiceActive ? 'End Voice Call' : 'Talk with AI Concierge (Voice)'}
-                className={`p-2 rounded-xl border transition-all cursor-pointer shrink-0 ${
-                  isVoiceActive
-                    ? 'bg-rose-600 hover:bg-rose-700 border-rose-700 text-white animate-pulse'
-                    : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
-                }`}
+                title="Start Live Voice Call with Marin"
+                className="p-2 rounded-xl border bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800 transition-all cursor-pointer shrink-0"
               >
-                {isVoiceActive ? <PhoneOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                <Mic className="w-3.5 h-3.5" />
               </button>
               <button
                 type="submit"
@@ -1034,6 +1014,23 @@ export const FloatingChatbotWidget: React.FC = () => {
             </form>
           </div>
             </>
+          )}
+          {/* Text-mode Interactive Booking Popups (if triggered outside voice call) */}
+          {!isVoiceActive && voiceStatus !== 'ERROR' && (
+            <BookingPopups
+              bookingDraft={bookingDraft}
+              submittingBooking={submittingBooking}
+              bookingSubmitError={bookingSubmitError}
+              onSubmitBookingDetails={handleSubmitBookingDetails}
+              onCancelBookingDetails={handleCancelBookingDetails}
+              bookingConfirmation={bookingConfirmation}
+              onCloseConfirmation={() => setBookingConfirmation(null)}
+              onNavigateReservations={() => {
+                setBookingConfirmation(null);
+                setIsOpen(false);
+              }}
+              dismissLabel="Back to Chat"
+            />
           )}
         </div>
       )}
