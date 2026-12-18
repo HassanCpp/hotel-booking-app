@@ -1,7 +1,7 @@
 import React from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Hotel, ShieldCheck, Sparkles, Bot } from 'lucide-react';
+import { LogOut, Hotel, ShieldCheck, Sparkles, Bot, MessageSquare } from 'lucide-react';
 import { FloatingChatbotWidget } from '../components/marketplace/FloatingChatbotWidget';
 
 export const AdminLayout: React.FC = () => {
@@ -16,6 +16,7 @@ export const AdminLayout: React.FC = () => {
 
   const isTenantsActive = location.pathname === '/admin' || location.pathname.startsWith('/admin/hotels');
   const isAiActive = location.pathname.startsWith('/admin/ai-governance');
+  const isChatsActive = location.pathname.startsWith('/admin/chats');
 
   return (
     <div className="min-h-screen bg-[#F6F9F6] flex flex-col text-slate-800">
@@ -65,6 +66,18 @@ export const AdminLayout: React.FC = () => {
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
               <span>AI Governance & Audit</span>
+            </Link>
+
+            <Link
+              to="/admin/chats"
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all ${
+                isChatsActive
+                  ? 'bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200/80'
+                  : 'text-slate-600 hover:text-emerald-800 hover:bg-emerald-50/50'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Chats Viewer</span>
             </Link>
 
             <Link

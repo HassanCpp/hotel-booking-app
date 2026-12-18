@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import {
   Bot,
   X,
@@ -21,8 +21,13 @@ import {
   ShieldCheck,
   Square,
   Hand,
+  History,
+  Plus,
+  Trash2,
+  MessageSquare,
+  ChevronLeft,
 } from 'lucide-react';
-import { KnowledgeApi, type RagCitation } from '../../api/knowledge';
+import { KnowledgeApi, type RagCitation, type GuestChatSummary } from '../../api/knowledge';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { AuthModal } from './AuthModal';
@@ -42,6 +47,17 @@ interface Message {
   timestamp: Date;
 }
 
+const WELCOME_MESSAGE: Message = {
+  id: 'welcome',
+  role: 'assistant',
+  content:
+    '👋 Welcome to our Hotel Marketplace AI Concierge! I have full verified knowledge across all hotels and properties on our platform. Ask me to discover stays, compare amenities, check room availability, or guide you through direct booking!',
+  timestamp: new Date(),
+};
+
+const createNewSessionId = () =>
+  `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
 export const FloatingChatbotWidget: React.FC = () => {
   const { user, isLoading: isAuthLoading } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
@@ -53,24 +69,23 @@ export const FloatingChatbotWidget: React.FC = () => {
   const [currentProperty, setCurrentProperty] = useState<{ id: string; name: string } | null>(null);
 
   // Persistent surveillance session ID across tab/page reloads
-  const [sessionId] = useState<string>(() => {
+  const [sessionId, setSessionId] = useState<string>(() => {
     let sid = sessionStorage.getItem('hotel_marketplace_concierge_session_id');
     if (!sid) {
-      sid = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      sid = createNewSessionId();
       sessionStorage.setItem('hotel_marketplace_concierge_session_id', sid);
     }
     return sid;
   });
 
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content:
-        '👋 Welcome to our Hotel Marketplace AI Concierge! I have full verified knowledge across all hotels and properties on our platform. Ask me to discover stays, compare amenities, check room availability, or guide you through direct booking!',
-      timestamp: new Date(),
-    },
-  ]);
+  // Guest Past Chats drawer state
+  const [showHistory, setShowHistory] = useState(false);
+  const [pastChats, setPastChats] = useState<GuestChatSummary[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [hydratingSession, setHydratingSession] = useState(false);
+  const hydratedSessionRef = useRef<string | null>(null);
+
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -182,12 +197,122 @@ export const FloatingChatbotWidget: React.FC = () => {
     }
   }, [messages, loading, isOpen, liveUserTranscript, liveAssistantTranscript]);
 
-  // Terminate live voice call if user logs out
+  // Terminate live voice call if user logs out & reset hydrated state
   useEffect(() => {
-    if (!user && isVoiceActive) {
-      endVoiceCall();
+    if (!user) {
+      if (isVoiceActive) endVoiceCall();
+      hydratedSessionRef.current = null;
+      setPastChats([]);
+      setShowHistory(false);
     }
   }, [user, isVoiceActive, endVoiceCall]);
+
+  const loadPastChats = useCallback(async () => {
+    if (!user) return;
+    setLoadingHistory(true);
+    try {
+      const res = await KnowledgeApi.getGuestChats({ limit: 30 });
+      setPastChats(res.chats || []);
+    } catch {
+      // Ignore quietly if guest has no sessions yet
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [user]);
+
+  const loadSessionIntoWidget = useCallback(
+    async (targetSessionId: string) => {
+      if (!user) return;
+      if (isVoiceActive) {
+        endVoiceCall();
+      }
+      setHydratingSession(true);
+      try {
+        const detail = await KnowledgeApi.getGuestChatById(targetSessionId);
+        const mapped: Message[] = (detail.messages || []).map((m, idx) => ({
+          id: `hist-${targetSessionId}-${idx}`,
+          role: m.role,
+          content: m.content,
+          confidence: m.confidence,
+          citations: (m.citations || []).map((c) => ({
+            documentId: c.documentId || '',
+            title: c.title,
+            snippet: c.snippet,
+            tier: c.tier || 'SMALL',
+          })),
+          timestamp: new Date(m.timestamp),
+        }));
+        setSessionId(detail.sessionId);
+        sessionStorage.setItem('hotel_marketplace_concierge_session_id', detail.sessionId);
+        hydratedSessionRef.current = detail.sessionId;
+        setMessages(mapped.length > 0 ? mapped : [{ ...WELCOME_MESSAGE, timestamp: new Date() }]);
+        if (detail.property?._id && detail.property?.name) {
+          setCurrentProperty({ id: detail.property._id, name: detail.property.name });
+        }
+        setShowHistory(false);
+      } catch {
+        // Session does not exist yet in DB (fresh session) — keep welcome message
+        hydratedSessionRef.current = targetSessionId;
+      } finally {
+        setHydratingSession(false);
+      }
+    },
+    [user, isVoiceActive, endVoiceCall]
+  );
+
+  // Auto-hydrate current session from MongoDB when user signs in / opens widget after reload
+  useEffect(() => {
+    if (!user || !isOpen) return;
+    if (hydratedSessionRef.current === sessionId) return;
+    loadSessionIntoWidget(sessionId);
+  }, [user, isOpen, sessionId, loadSessionIntoWidget]);
+
+  // Refresh past chats list when history drawer opens
+  useEffect(() => {
+    if (user && isOpen && showHistory) {
+      loadPastChats();
+    }
+  }, [user, isOpen, showHistory, loadPastChats]);
+
+  // Allow GuestChatsPage "Continue in Concierge" button to open widget directly on a chosen session
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const custom = ev as CustomEvent<{ sessionId?: string }>;
+      const targetSid = custom.detail?.sessionId;
+      setIsOpen(true);
+      if (targetSid) {
+        loadSessionIntoWidget(targetSid);
+      }
+    };
+    window.addEventListener('open-concierge-session', handler);
+    return () => window.removeEventListener('open-concierge-session', handler);
+  }, [loadSessionIntoWidget]);
+
+  const handleStartNewChat = () => {
+    if (isVoiceActive) {
+      endVoiceCall();
+    }
+    const freshId = createNewSessionId();
+    sessionStorage.setItem('hotel_marketplace_concierge_session_id', freshId);
+    setSessionId(freshId);
+    hydratedSessionRef.current = freshId;
+    setMessages([{ ...WELCOME_MESSAGE, timestamp: new Date() }]);
+    setShowHistory(false);
+  };
+
+  const handleDeletePastChat = async (e: React.MouseEvent, targetSid: string) => {
+    e.stopPropagation();
+    if (!window.confirm('Delete this past chat conversation?')) return;
+    try {
+      await KnowledgeApi.deleteGuestChat(targetSid);
+      setPastChats((prev) => prev.filter((c) => c.sessionId !== targetSid));
+      if (targetSid === sessionId) {
+        handleStartNewChat();
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   const suggestedPrompts = [
     'Which hotels are available on the marketplace?',
@@ -322,6 +447,30 @@ export const FloatingChatbotWidget: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1 text-slate-300">
+              {user && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowHistory((prev) => !prev)}
+                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                      showHistory
+                        ? 'bg-emerald-700 text-white'
+                        : 'hover:bg-emerald-800/60 hover:text-white'
+                    }`}
+                    title="Past Chats"
+                  >
+                    <History className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStartNewChat}
+                    className="p-1.5 rounded-lg hover:bg-emerald-800/60 hover:text-white transition-colors cursor-pointer"
+                    title="Start New Chat"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
               <button
                 onClick={() => setIsExpanded(!isExpanded)}
                 className="p-1.5 rounded-lg hover:bg-emerald-800/60 hover:text-white transition-colors cursor-pointer"
@@ -389,8 +538,133 @@ export const FloatingChatbotWidget: React.FC = () => {
                 Sign In / Create Account
               </button>
             </div>
+          ) : showHistory ? (
+            <div className="flex-1 flex flex-col bg-[#FAFBF9] min-h-0">
+              <div className="px-4 py-2.5 bg-white border-b border-emerald-100 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowHistory(false)}
+                    className="p-1 rounded-lg text-slate-500 hover:text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                    title="Back to active chat"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-xs font-serif font-semibold text-slate-900">
+                    Your Past Chats
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    to="/guest/chats"
+                    onClick={() => setIsOpen(false)}
+                    className="text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 underline"
+                  >
+                    Full View
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleStartNewChat}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[10px] font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>New</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                {loadingHistory ? (
+                  <div className="py-12 text-center text-xs text-slate-400">
+                    Loading your past conversations...
+                  </div>
+                ) : pastChats.length === 0 ? (
+                  <div className="py-12 text-center space-y-2">
+                    <MessageSquare className="w-8 h-8 text-emerald-200 mx-auto" />
+                    <p className="text-xs font-medium text-slate-600">No saved conversations yet</p>
+                    <p className="text-[11px] text-slate-400 px-6">
+                      Your text and voice concierge chats will automatically appear here.
+                    </p>
+                  </div>
+                ) : (
+                  pastChats.map((chat) => {
+                    const isCurrent = chat.sessionId === sessionId;
+                    return (
+                      <div
+                        key={chat._id}
+                        onClick={() => loadSessionIntoWidget(chat.sessionId)}
+                        className={`group p-3 rounded-xl border transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'bg-emerald-50/90 border-emerald-300 shadow-xs'
+                            : 'bg-white border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/30'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <span
+                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                  chat.channel === 'VOICE'
+                                    ? 'bg-violet-100 text-violet-700'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {chat.channel === 'VOICE' ? <Mic className="w-2.5 h-2.5" /> : <MessageSquare className="w-2.5 h-2.5" />}
+                                {chat.channel}
+                              </span>
+                              {isCurrent && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-800 text-white text-[9px] font-semibold">
+                                  Active
+                                </span>
+                              )}
+                              <span className="text-[10px] text-slate-400 ml-auto shrink-0">
+                                {new Date(chat.lastActivityAt).toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                              </span>
+                            </div>
+                            <p className="text-xs font-semibold text-slate-900 truncate">
+                              {chat.title}
+                            </p>
+                            <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
+                              {chat.lastMessagePreview}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1.5 text-[10px] text-slate-400">
+                              <span>{chat.messageCount} messages</span>
+                              {chat.property?.name && (
+                                <>
+                                  <span>•</span>
+                                  <span className="truncate text-emerald-700 font-medium">
+                                    {chat.property.name}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeletePastChat(e, chat.sessionId)}
+                            className="p-1 rounded-md text-slate-300 hover:text-rose-600 hover:bg-rose-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shrink-0"
+                            title="Delete conversation"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           ) : (
             <>
+          {hydratingSession && (
+            <div className="bg-emerald-50 px-4 py-1 text-[10px] text-emerald-800 border-b border-emerald-100 flex items-center gap-1.5 shrink-0">
+              <RefreshCw className="w-3 h-3 animate-spin" />
+              <span>Restoring conversation history...</span>
+            </div>
+          )}
 
           {/* Phase 10: Inline Live Voice Concierge Bar */}
           {(isVoiceActive || voiceStatus === 'ERROR') && (

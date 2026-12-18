@@ -8,6 +8,7 @@ import { AdminLayout } from './layouts/AdminLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { HotelDetailPage } from './pages/admin/HotelDetailPage';
 import { AiGovernancePage } from './pages/admin/AiGovernancePage';
+import { AdminChatsViewerPage } from './pages/admin/AdminChatsViewerPage';
 
 // Hotel Operations Portal Layout & Pages
 import { PortalLayout } from './layouts/PortalLayout';
@@ -31,6 +32,7 @@ import { CheckoutPage } from './pages/marketplace/CheckoutPage';
 import { WishlistPage } from './pages/guest/WishlistPage';
 import { GuestBookingsPage } from './pages/guest/GuestBookingsPage';
 import { GuestVoucherPage } from './pages/guest/GuestVoucherPage';
+import { GuestChatsPage } from './pages/guest/GuestChatsPage';
 import { WishlistProvider } from './context/WishlistContext';
 
 export function App() {
@@ -48,6 +50,7 @@ export function App() {
               <Route path="wishlist" element={<WishlistPage />} />
               <Route path="guest/bookings" element={<GuestBookingsPage />} />
               <Route path="guest/bookings/:bookingId/voucher" element={<GuestVoucherPage />} />
+              <Route path="guest/chats" element={<GuestChatsPage />} />
             </Route>
 
           {/* Admin & Staff Login */}
@@ -65,6 +68,7 @@ export function App() {
             <Route index element={<AdminDashboard />} />
             <Route path="hotels/:hotelId" element={<HotelDetailPage />} />
             <Route path="ai-governance" element={<AiGovernancePage />} />
+            <Route path="chats" element={<AdminChatsViewerPage />} />
           </Route>
 
           {/* Hotel Operations Portal Protected Routes */}

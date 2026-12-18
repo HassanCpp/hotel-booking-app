@@ -11,6 +11,7 @@ import {
   Menu,
   User as UserIcon,
   CalendarDays,
+  MessageSquare,
   Heart,
   LogOut,
   ArrowUpRight,
@@ -137,6 +138,15 @@ export const MarketplaceLayout: React.FC = () => {
                     >
                       <CalendarDays className="w-4 h-4 text-emerald-700" />
                       <span>My Reservations</span>
+                    </Link>
+
+                    <Link
+                      to="/guest/chats"
+                      onClick={() => setIsProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-xs text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900 transition-colors"
+                    >
+                      <MessageSquare className="w-4 h-4 text-emerald-700" />
+                      <span>My AI Chats</span>
                     </Link>
 
                     <Link

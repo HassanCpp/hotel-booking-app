@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
   Layers,
@@ -242,13 +243,22 @@ export const AiGovernancePage: React.FC = () => {
               <span>Upload Global Master Document</span>
             </button>
           ) : (
-            <button
-              onClick={loadSurveillanceData}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-xs transition-all cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 text-emerald-700 ${loadingSessions ? 'animate-spin' : ''}`} />
-              <span>Refresh Sessions Feed</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/admin/chats"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white text-xs font-semibold shadow-sm shadow-emerald-900/20 transition-all"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Open Full Chats Viewer</span>
+              </Link>
+              <button
+                onClick={loadSurveillanceData}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-xs transition-all cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 text-emerald-700 ${loadingSessions ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

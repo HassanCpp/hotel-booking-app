@@ -107,12 +107,14 @@ export interface ChatSessionItem {
     _id: string;
     fullName: string;
     email: string;
+    role?: string;
   } | null;
   guestEmail?: string | null;
   guestName?: string | null;
   propertyId?: {
     _id: string;
     name: string;
+    slug?: string;
     city?: string;
     address?: { street?: string; city?: string; country?: string };
   } | null;
@@ -127,10 +129,57 @@ export interface ChatSessionItem {
   status: 'ACTIVE' | 'RESOLVED' | 'FLAGGED';
   flagReason?: string;
   messages?: ChatSessionMessageItem[];
+  lastMessagePreview?: string;
+  lastMessageRole?: 'user' | 'assistant' | null;
   messageCount: number;
   lastActivityAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AdminChatStats {
+  total: number;
+  active: number;
+  flagged: number;
+  resolved: number;
+  voiceCount: number;
+  textCount: number;
+  totalMessages: number;
+}
+
+export interface GuestChatSummary {
+  _id: string;
+  sessionId: string;
+  channel: 'TEXT' | 'VOICE';
+  property?: {
+    _id: string;
+    name: string;
+    slug?: string;
+    city?: string;
+  } | null;
+  title: string;
+  lastMessagePreview: string;
+  lastMessageRole: 'user' | 'assistant';
+  messageCount: number;
+  lastActivityAt: string;
+  createdAt: string;
+}
+
+export interface GuestChatDetail {
+  _id: string;
+  sessionId: string;
+  channel: 'TEXT' | 'VOICE';
+  property?: {
+    _id: string;
+    name: string;
+    slug?: string;
+    city?: string;
+  } | null;
+  title: string;
+  messageCount: number;
+  lastActivityAt: string;
+  createdAt: string;
+  messages: ChatSessionMessageItem[];
 }
 
 export const KnowledgeApi = {
@@ -197,12 +246,42 @@ export const KnowledgeApi = {
     propertyId?: string;
     hotelAccountId?: string;
     status?: string;
+    channel?: 'TEXT' | 'VOICE';
+    dateFrom?: string;
+    dateTo?: string;
     search?: string;
     page?: number;
     limit?: number;
-  }): Promise<{ sessions: ChatSessionItem[]; pagination: { page: number; limit: number; total: number; totalPages: number } }> {
+  }): Promise<{
+    sessions: ChatSessionItem[];
+    stats?: AdminChatStats;
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+  }> {
     const res = await api.get('/admin/knowledge/chat-sessions', { params });
     return res.data.data;
+  },
+
+  // Guest Personal Past Chats Endpoints
+  async getGuestChats(params?: {
+    channel?: 'TEXT' | 'VOICE';
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    chats: GuestChatSummary[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+  }> {
+    const res = await api.get('/guest/chats', { params });
+    return res.data.data;
+  },
+
+  async getGuestChatById(sessionId: string): Promise<GuestChatDetail> {
+    const res = await api.get(`/guest/chats/${encodeURIComponent(sessionId)}`);
+    return res.data.data;
+  },
+
+  async deleteGuestChat(sessionId: string): Promise<void> {
+    await api.delete(`/guest/chats/${encodeURIComponent(sessionId)}`);
   },
 
   async getAdminChatSessionById(id: string): Promise<ChatSessionItem> {
