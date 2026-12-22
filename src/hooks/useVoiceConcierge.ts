@@ -124,6 +124,7 @@ export function useVoiceConcierge({
   const [liveAssistantTranscript, setLiveAssistantTranscript] = useState('');
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [isAudioPlaybackBlocked, setIsAudioPlaybackBlocked] = useState(false);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
@@ -164,10 +165,9 @@ export function useVoiceConcierge({
   const recentTurnsRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
   const lastAssistantSpeechRef = useRef<{ text: string; endedAt: number }>({ text: '', endedAt: 0 });
 
-  // Web Audio metering refs for reactive Gemini/GPT-style voice orb
+  // Web Audio metering refs (strictly local mic only — NEVER attach remote WebRTC stream to AudioContext)
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micAnalyserRef = useRef<AnalyserNode | null>(null);
-  const remoteAnalyserRef = useRef<AnalyserNode | null>(null);
   const meterRafRef = useRef<number | null>(null);
 
   // Timers
@@ -314,7 +314,6 @@ export function useVoiceConcierge({
       meterRafRef.current = null;
     }
     micAnalyserRef.current = null;
-    remoteAnalyserRef.current = null;
     if (audioCtxRef.current) {
       audioCtxRef.current.close().catch(() => {});
       audioCtxRef.current = null;
@@ -331,13 +330,19 @@ export function useVoiceConcierge({
       if (now - lastEmit < 50) return; // ~20fps smooth orb reactivity
       lastEmit = now;
 
-      const activeAnalyser =
-        voiceStatusRef.current === 'SPEAKING' && remoteAnalyserRef.current
-          ? remoteAnalyserRef.current
-          : !isMutedRef.current && micAnalyserRef.current
-          ? micAnalyserRef.current
-          : null;
+      // When Marin is speaking, animate the orb organically without attaching an AnalyserNode
+      // to the remote WebRTC MediaStream (which mutes <audio> output in Chrome/Safari).
+      if (voiceStatusRef.current === 'SPEAKING') {
+        const wave =
+          0.38 +
+          0.26 * Math.sin(now * 0.0085) +
+          0.18 * Math.sin(now * 0.019 + 1.3) +
+          0.12 * Math.cos(now * 0.013);
+        setAudioLevel(Number(Math.max(0.12, Math.min(0.95, wave)).toFixed(3)));
+        return;
+      }
 
+      const activeAnalyser = !isMutedRef.current && micAnalyserRef.current ? micAnalyserRef.current : null;
       if (!activeAnalyser) {
         setAudioLevel(0);
         return;
@@ -356,8 +361,8 @@ export function useVoiceConcierge({
     meterRafRef.current = requestAnimationFrame(tick);
   }, []);
 
-  const attachStreamToAnalyser = useCallback(
-    (stream: MediaStream, target: 'mic' | 'remote') => {
+  const attachMicToAnalyser = useCallback(
+    (stream: MediaStream) => {
       try {
         const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
         if (!AudioCtx) return;
@@ -373,14 +378,11 @@ export function useVoiceConcierge({
         analyser.fftSize = 128;
         analyser.smoothingTimeConstant = 0.72;
         src.connect(analyser);
-        if (target === 'mic') {
-          micAnalyserRef.current = analyser;
-        } else {
-          remoteAnalyserRef.current = analyser;
-        }
+        micAnalyserRef.current = analyser;
         startAudioMeter();
       } catch {
         // Non-critical visual enhancement
+        startAudioMeter();
       }
     },
     [startAudioMeter]
@@ -443,6 +445,7 @@ export function useVoiceConcierge({
     setLiveUserTranscript('');
     setLiveAssistantTranscript('');
     setActiveToolName(null);
+    setIsAudioPlaybackBlocked(false);
     isMutedRef.current = false;
     setIsMuted(false);
   }, [clearAllTimers, stopAudioMeter]);
@@ -1168,12 +1171,28 @@ export function useVoiceConcierge({
       setVoiceError(null);
       updateVoiceStatus('CONNECTING');
 
-      // Create audio playback element synchronously inside user click gesture for Safari/iOS compatibility
+      // Create audio playback element & AudioContext synchronously inside user click gesture (Safari/iOS/Chrome)
+      setIsAudioPlaybackBlocked(false);
       const audioEl = document.createElement('audio');
       audioEl.autoplay = true;
+      audioEl.muted = false;
+      audioEl.volume = 1.0;
       audioEl.setAttribute('playsinline', 'true');
+      audioEl.style.display = 'none';
       audioElRef.current = audioEl;
       document.body.appendChild(audioEl);
+
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx && !audioCtxRef.current) {
+          audioCtxRef.current = new AudioCtx();
+          if (audioCtxRef.current.state === 'suspended') {
+            audioCtxRef.current.resume().catch(() => {});
+          }
+        }
+      } catch {
+        // Non-critical
+      }
 
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
@@ -1202,7 +1221,7 @@ export function useVoiceConcierge({
           track.enabled = false;
         });
         micStreamRef.current = micStream;
-        attachStreamToAnalyser(micStream, 'mic');
+        attachMicToAnalyser(micStream);
         activeSessionIdRef.current = sessionData.sessionId;
         propertyNameRef.current = sessionData.propertyName;
         lastSyncedPropertyIdRef.current = propertyIdRef.current;
@@ -1211,14 +1230,18 @@ export function useVoiceConcierge({
         pcRef.current = pc;
 
         pc.ontrack = (e) => {
+          const remoteStream = e.streams?.[0] || new MediaStream([e.track]);
           if (audioElRef.current) {
-            audioElRef.current.srcObject = e.streams[0];
-            audioElRef.current.play().catch(() => {
-              // Autoplay unlock fallback
-            });
-          }
-          if (e.streams[0]) {
-            attachStreamToAnalyser(e.streams[0], 'remote');
+            audioElRef.current.srcObject = remoteStream;
+            audioElRef.current.muted = false;
+            audioElRef.current.volume = 1.0;
+            audioElRef.current
+              .play()
+              .then(() => setIsAudioPlaybackBlocked(false))
+              .catch(() => {
+                // Surface explicit one-tap speaker unlock button on strict mobile/autoplay browsers
+                setIsAudioPlaybackBlocked(true);
+              });
           }
         };
 
@@ -1338,8 +1361,22 @@ export function useVoiceConcierge({
         updateVoiceStatus('ERROR');
       }
     },
-    [attachStreamToAnalyser, cleanupConnection, handleServerEvent, sendDataEvent, sessionId, updateVoiceStatus]
+    [attachMicToAnalyser, cleanupConnection, handleServerEvent, sendDataEvent, sessionId, updateVoiceStatus]
   );
+
+  const unlockAudioPlayback = useCallback(() => {
+    if (audioElRef.current) {
+      audioElRef.current.muted = false;
+      audioElRef.current.volume = 1.0;
+      audioElRef.current
+        .play()
+        .then(() => setIsAudioPlaybackBlocked(false))
+        .catch(() => {});
+    }
+    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+  }, []);
 
   /**
    * Synchronizes typed text chat turns or interactive booking popup events into the active WebRTC voice session.
@@ -1556,7 +1593,9 @@ export function useVoiceConcierge({
     liveAssistantTranscript,
     voiceError,
     audioLevel,
+    isAudioPlaybackBlocked,
     startVoiceCall,
+    unlockAudioPlayback,
     syncExternalTurn,
     toggleMute,
     setTurnMode,

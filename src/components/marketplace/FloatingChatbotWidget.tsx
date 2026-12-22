@@ -164,7 +164,9 @@ export const FloatingChatbotWidget: React.FC = () => {
     activeToolName,
     voiceError,
     audioLevel,
+    isAudioPlaybackBlocked,
     startVoiceCall,
+    unlockAudioPlayback,
     syncExternalTurn,
     toggleMute,
     setTurnMode,
@@ -824,6 +826,8 @@ export const FloatingChatbotWidget: React.FC = () => {
               activeToolName={activeToolName}
               voiceError={voiceError}
               audioLevel={audioLevel}
+              isAudioPlaybackBlocked={isAudioPlaybackBlocked}
+              onUnlockAudio={unlockAudioPlayback}
               propertyName={currentProperty?.name}
               onToggleMute={toggleMute}
               onSetTurnMode={setTurnMode}

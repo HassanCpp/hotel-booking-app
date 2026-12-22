@@ -24,6 +24,7 @@ import {
   ArrowUpRight,
   AlertCircle,
   Sparkles,
+  Volume2,
 } from 'lucide-react';
 import type {
   VoiceStatus,
@@ -416,6 +417,8 @@ interface VoiceCallOverlayProps extends Omit<BookingPopupsProps, 'dismissLabel'>
   activeToolName: string | null;
   voiceError: string | null;
   audioLevel: number;
+  isAudioPlaybackBlocked?: boolean;
+  onUnlockAudio?: () => void;
   propertyName?: string;
   onToggleMute: () => void;
   onSetTurnMode: (mode: VoiceTurnMode) => void;
@@ -436,6 +439,8 @@ export const VoiceCallOverlay: React.FC<VoiceCallOverlayProps> = ({
   activeToolName,
   voiceError,
   audioLevel,
+  isAudioPlaybackBlocked,
+  onUnlockAudio,
   propertyName,
   onToggleMute,
   onSetTurnMode,
@@ -703,6 +708,17 @@ export const VoiceCallOverlay: React.FC<VoiceCallOverlayProps> = ({
             {statusSubline}
           </p>
         </div>
+
+        {isAudioPlaybackBlocked && onUnlockAudio && (
+          <button
+            type="button"
+            onClick={onUnlockAudio}
+            className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-lg animate-pulse cursor-pointer transition-colors"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span>Tap to Enable Marin&apos;s Voice</span>
+          </button>
+        )}
 
         {voiceStatus === 'ERROR' && (
           <button
